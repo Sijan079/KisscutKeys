@@ -29,6 +29,7 @@ object KeyboardTags {
     const val UNSORTED = "tab:unsorted"
     fun collection(id: Long) = "tab:collection:$id"
     const val CHIP_ALL = "chip:all"
+    const val CHIP_BACK = "chip:back"
     fun chip(id: Long) = "chip:$id"
     fun kind(name: String) = "kind:$name"
     const val GRID = "kb:grid"

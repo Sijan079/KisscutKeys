@@ -166,6 +166,12 @@
     <string name="kb_tab_favorites">Favorites</string>
     <string name="kb_tab_unsorted">Unsorted</string>
     <string name="kb_chip_all">All</string>
+    <!-- Back chip inside a subfolder: the open folder's name. Tapping goes up one level. -->
+    <string name="kb_chip_back">‹ %1$s</string>
+    <string name="kb_chip_back_description">Back out of %1$s</string>
+    <!-- A chip for a folder that has subfolders: tapping opens it. -->
+    <string name="kb_chip_opens">%1$s ›</string>
+    <string name="kb_chip_opens_description">Open %1$s</string>
     <string name="kb_kind_group">Sticker type</string>
     <string name="kb_kind_all">All</string>
     <string name="kb_kind_static">Static</string>

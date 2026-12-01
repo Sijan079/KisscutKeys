@@ -548,6 +548,7 @@ class StickerImeService : InputMethodService() {
     private inner class Actions(private val model: KeyboardModel) : StickerPanelView.Actions {
         override fun onTab(tab: KeyboardTab) = model.selectTab(tab)
         override fun onChip(id: Long?) = model.selectChip(id)
+        override fun onChipBack() = model.leaveLevel()
         override fun onKind(kind: StickerKind) = model.selectKind(kind)
         override fun onSticker(sticker: Sticker) = send(sticker)
         override fun onEmojiCategory(category: EmojiCategory) = model.selectEmojiCategory(category)

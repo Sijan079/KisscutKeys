@@ -147,6 +147,11 @@ Researched 2026-11-25; after M7a. Google Books Ngram (CC BY 3.0, commercial use 
 - [x] The previous words come from this keyboard's own typing, in memory only. One word (`Composer.previous`), kept only across the keyboard's own space; setup text and KEYBOARD (Typing pipeline) say so. JVM tests run here with a standalone Kotlin compiler (Gradle needs dl.google.com)
 - [ ] Rank suggestions and corrections with the previous word ("hello wlrdld" to "world"). Written 2026-11-28 and JVM-tested here ("thank tou" to "you", "the doot" to "door"; "hello wlrdld" was already fixed without context). Left to tick: `.\gradlew.bat test` and `SpellerTimingTest` on the user's phone
 
+## Keyboard nested folders (before M8)
+Added 2026-11-28 (user's call): a folder two levels down (Tab > B > C) had no chip in the keyboard, so its stickers only showed mixed in with B's.
+- [x] Drill-down chip row: a chip with subfolders opens its level in the same row, a back chip goes up (KEYBOARD, Components; UI_SPEC item 7). `KeyboardTabsTest`, `KeyboardModelTest`, `KeyboardTest` (device)
+- [x] Screenshots `keyboard-folders-dark.png` and `keyboard-folders-light.png` in `artifacts/`
+
 ## M8: Sticker auto-tagging and quick search
 Changes two v1 non-goals (no ML, no search); confirm with the user before starting.
 - [ ] Choose the on-device image labelling library with the user (rule 7); works without the INTERNET permission

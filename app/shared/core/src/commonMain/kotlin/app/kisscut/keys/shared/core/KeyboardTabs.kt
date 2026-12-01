@@ -25,10 +25,37 @@ fun keyboardTabs(collections: List<StickerCollection>, hasUnsorted: Boolean): Li
     if (hasUnsorted) add(KeyboardTab.Unsorted)
 }
 
-/** The second chip row: direct subcollections of a collection tab, in order. Empty for other tabs. */
-fun keyboardChips(collections: List<StickerCollection>, tab: KeyboardTab): List<StickerCollection> {
+/**
+ * The second chip row: direct subcollections of [open] (a folder opened inside a collection tab), or of
+ * the tab itself when [open] is null, in order. Empty for other tabs.
+ */
+fun keyboardChips(
+    collections: List<StickerCollection>,
+    tab: KeyboardTab,
+    open: Long? = null,
+): List<StickerCollection> {
     if (tab !is KeyboardTab.Collection) return emptyList()
-    return collections.filter { it.parentId == tab.id }.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+    val parent = open ?: tab.id
+    return collections.filter { it.parentId == parent }.sortedWith(compareBy({ it.sortOrder }, { it.id }))
+}
+
+/** True when [id] has subcollections, so its chip opens a level instead of narrowing the grid. */
+fun opensLevel(collections: List<StickerCollection>, id: Long): Boolean = collections.any { it.parentId == id }
+
+/**
+ * [open] if it is still a folder below [tab] that has subcollections, else null (the tab's own level).
+ * Covers a folder deleted, moved out of the tab, or emptied of subfolders while it was open.
+ */
+fun validOpenLevel(collections: List<StickerCollection>, tab: KeyboardTab, open: Long?): Long? {
+    if (open == null || tab !is KeyboardTab.Collection || !opensLevel(collections, open)) return null
+    val byId = collections.associateBy { it.id }
+    var parent = byId[open]?.parentId
+    val seen = mutableSetOf(open)
+    while (parent != null && seen.add(parent)) {
+        if (parent == tab.id) return open
+        parent = byId[parent]?.parentId
+    }
+    return null
 }
 
 /** Opens on Recents when it has stickers, else the first sticker tab that has any, else Recents. Never Emoji. */

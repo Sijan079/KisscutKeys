@@ -49,6 +49,7 @@ class StickerPanelView(
     interface Actions {
         fun onTab(tab: KeyboardTab)
         fun onChip(id: Long?)
+        fun onChipBack()
         fun onKind(kind: StickerKind)
         fun onSticker(sticker: Sticker)
         fun onEmojiCategory(category: EmojiCategory)
@@ -125,7 +126,7 @@ class StickerPanelView(
     private var shownTabs: List<KeyboardTab>? = null
     private var shownTab: KeyboardTab? = null
     private var shownChips: Any? = null
-    private var shownView: Triple<KeyboardTab, Long?, StickerKind>? = null
+    private var shownView: GridView? = null
     private var shownEmoji: EmojiCategory? = null
 
     init {
@@ -167,13 +168,14 @@ class StickerPanelView(
             shownTab = state.tab
         }
         val emoji = state.tab == KeyboardTab.Emoji
-        val stickerChips = state.chips.map { it.id to it.name }
-        val chips: Any = if (emoji) state.emojiCategory else stickerChips to state.chip
+        val stickerChips = state.chips.map { Triple(it.id, it.name, it.id in state.opens) }
+        val open = state.open?.let { it.id to it.name }
+        val chips: Any = if (emoji) state.emojiCategory else Triple(stickerChips, state.chip, open)
         if (chips != shownChips) {
-            if (emoji) buildEmojiChips(state.emojiCategory) else buildChips(stickerChips, state.chip)
+            if (emoji) buildEmojiChips(state.emojiCategory) else buildChips(stickerChips, state.chip, open?.second)
             shownChips = chips
         }
-        chipScroll.visibility = if (emoji || state.chips.isNotEmpty()) VISIBLE else GONE
+        chipScroll.visibility = if (emoji || state.chips.isNotEmpty() || open != null) VISIBLE else GONE
         kindButtons.forEach { (kind, button) -> styleSegment(button, kind == state.kind) }
         // Static and GIF mean nothing for emoji; the space stays so the row does not jump.
         kindGroup?.visibility = if (emoji) INVISIBLE else VISIBLE
@@ -185,7 +187,7 @@ class StickerPanelView(
 
         adapter.collectionNames = state.collectionNames
         adapter.enabled = !password
-        val view = Triple(state.tab, state.chip, state.kind)
+        val view = GridView(state.tab, state.open?.id, state.chip, state.kind)
         val switched = view != shownView
         shownView = view
         adapter.submitList(state.stickers) { if (switched) grid.scrollToPosition(0) }
@@ -216,8 +218,8 @@ class StickerPanelView(
     }
 
     private fun renderEmoji(category: EmojiCategory, password: Boolean) {
-        val switched = shownView?.first != KeyboardTab.Emoji || shownEmoji != category
-        shownView = Triple(KeyboardTab.Emoji, null, StickerKind.ALL)
+        val switched = shownView?.tab != KeyboardTab.Emoji || shownEmoji != category
+        shownView = GridView(KeyboardTab.Emoji, null, null, StickerKind.ALL)
         shownEmoji = category
         emojiAdapter.submitList(EmojiAdapter.shown(category)) { if (switched) emojiGrid.scrollToPosition(0) }
         grid.visibility = GONE
@@ -295,12 +297,23 @@ class StickerPanelView(
             isFocusable = true
         }
 
-    private fun buildChips(chips: List<Pair<Long, String>>, selected: Long?) {
+    /** [chips] are (id, name, opens a level); [open] is the open folder's name, shown as the back chip. */
+    private fun buildChips(chips: List<Triple<Long, String, Boolean>>, selected: Long?, open: String?) {
         chipRow.removeAllViews()
-        val all = listOf<Pair<Long?, String>>(null to context.getString(R.string.kb_chip_all)) + chips
-        all.forEachIndexed { i, (id, name) ->
-            val tag = if (id == null) KeyboardTags.CHIP_ALL else KeyboardTags.chip(id)
-            addChip(i, name, tag, on = id == selected) { actions.onChip(id) }
+        var i = 0
+        if (open != null) {
+            addChip(
+                i++, context.getString(R.string.kb_chip_back, open), KeyboardTags.CHIP_BACK, on = false,
+                description = context.getString(R.string.kb_chip_back_description, open),
+            ) { actions.onChipBack() }
+        }
+        addChip(i++, context.getString(R.string.kb_chip_all), KeyboardTags.CHIP_ALL, on = selected == null) {
+            actions.onChip(null)
+        }
+        chips.forEach { (id, name, opens) ->
+            val label = if (opens) context.getString(R.string.kb_chip_opens, name) else name
+            val description = if (opens) context.getString(R.string.kb_chip_opens_description, name) else null
+            addChip(i++, label, KeyboardTags.chip(id), on = id == selected, description) { actions.onChip(id) }
         }
     }
 
@@ -314,10 +327,18 @@ class StickerPanelView(
         }
     }
 
-    private fun addChip(i: Int, name: String, testTag: String, on: Boolean, onClick: () -> Unit) {
+    private fun addChip(
+        i: Int,
+        name: String,
+        testTag: String,
+        on: Boolean,
+        description: String? = null,
+        onClick: () -> Unit,
+    ) {
         val chip = text(13f, 700, if (on) palette.onInverse else palette.muted).apply {
             tag = testTag
             text = name
+            contentDescription = description
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             maxWidth = dp(160)
@@ -492,3 +513,6 @@ class StickerPanelView(
         fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
     }
 }
+
+/** What the grid shows; a change scrolls it back to the top. */
+private data class GridView(val tab: KeyboardTab, val open: Long?, val chip: Long?, val kind: StickerKind)

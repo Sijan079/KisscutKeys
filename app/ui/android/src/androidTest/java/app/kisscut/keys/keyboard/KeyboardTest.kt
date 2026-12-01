@@ -586,6 +586,24 @@ class KeyboardTest {
         waitFor { gridIds().takeIf { it == setOf(gif.id) } }
     }
 
+    @Test
+    fun aFolderInsideASubfolderIsReachedThroughItsChip() = runBlocking {
+        val kittensId = container.collections.create("Kittens", catsId).id
+        val kitten = add(SeedData.face(4, size = 96), kittensId)
+        focusStickers { it.anyImage }
+        tab(KeyboardTags.collection(reactionsId))
+        waitFor { gridIds().takeIf { it == setOf(reactions.id, cat.id, kitten.id) } }
+
+        click(KeyboardTags.chip(catsId))
+        waitFor { onMain { panel().findViewWithTag<View>(KeyboardTags.CHIP_BACK) } }
+        click(KeyboardTags.chip(kittensId))
+        waitFor { gridIds().takeIf { it == setOf(kitten.id) } }
+
+        click(KeyboardTags.CHIP_BACK)
+        waitFor { gridIds().takeIf { it == setOf(cat.id, kitten.id) } }
+        assertNull(onMain { panel().findViewWithTag<View>(KeyboardTags.CHIP_BACK) })
+    }
+
     // ---------------------------------------------------------------------------------------------
 
     private suspend fun add(bytes: ByteArray, collectionId: Long): Sticker =

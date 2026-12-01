@@ -86,6 +86,63 @@ class KeyboardModelTest {
     }
 
     @Test
+    fun aChipWithSubfoldersOpensItsLevelAndBackGoesUp() = runTest(dispatcher) {
+        backend.addCollection(5, "Classics", 3)
+        backend.addSticker(14, collectionId = 5)
+        val (m, stop) = model()
+        m.selectTab(KeyboardTab.Collection(1, "Reactions"))
+        advanceUntilIdle()
+        assertEquals(setOf(3L), m.s.opens)
+
+        m.selectChip(3)
+        advanceUntilIdle()
+        assertEquals(3L, m.s.open?.id)
+        assertEquals(listOf(5L), m.s.chips.map { it.id })
+        assertNull(m.s.chip)
+        assertEquals(setOf(11L, 14L), m.s.stickers.map { it.id }.toSet())
+
+        m.selectChip(5)
+        advanceUntilIdle()
+        assertEquals(listOf(14L), m.s.stickers.map { it.id })
+
+        // Back: the tab's level, with the folder just left still selected.
+        m.leaveLevel()
+        advanceUntilIdle()
+        assertNull(m.s.open)
+        assertEquals(listOf(3L, 4L), m.s.chips.map { it.id })
+        assertEquals(3L, m.s.chip)
+        assertEquals(setOf(11L, 14L), m.s.stickers.map { it.id }.toSet())
+        stop()
+    }
+
+    @Test
+    fun anOpenFolderThatLosesItsSubfoldersOrTheTabClosesIt() = runTest(dispatcher) {
+        backend.addCollection(5, "Classics", 3)
+        val (m, stop) = model()
+        m.selectTab(KeyboardTab.Collection(1, "Reactions"))
+        advanceUntilIdle()
+        m.selectChip(3)
+        advanceUntilIdle()
+        assertEquals(3L, m.s.open?.id)
+
+        backend.collections.value = backend.collections.value.filter { it.id != 5L }
+        advanceUntilIdle()
+        assertNull(m.s.open)
+        assertEquals(listOf(3L, 4L), m.s.chips.map { it.id })
+
+        backend.addCollection(5, "Classics", 3)
+        advanceUntilIdle()
+        m.selectChip(3)
+        advanceUntilIdle()
+        assertEquals(3L, m.s.open?.id)
+        m.selectTab(KeyboardTab.Collection(2, "Work"))
+        m.selectTab(KeyboardTab.Collection(1, "Reactions"))
+        advanceUntilIdle()
+        assertNull(m.s.open)
+        stop()
+    }
+
+    @Test
     fun kindFilterKeepsOnlyThatKind() = runTest(dispatcher) {
         val (m, stop) = model()
         m.selectTab(KeyboardTab.Collection(1, "Reactions"))

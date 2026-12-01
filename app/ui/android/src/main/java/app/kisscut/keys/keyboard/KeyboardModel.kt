@@ -6,7 +6,9 @@ import app.kisscut.keys.shared.core.StickerKind
 import app.kisscut.keys.shared.core.filterKind
 import app.kisscut.keys.shared.core.keyboardChips
 import app.kisscut.keys.shared.core.keyboardTabs
+import app.kisscut.keys.shared.core.opensLevel
 import app.kisscut.keys.shared.core.startTab
+import app.kisscut.keys.shared.core.validOpenLevel
 import app.kisscut.keys.shared.db.Sticker
 import app.kisscut.keys.shared.db.StickerCollection
 import kotlinx.coroutines.CoroutineScope
@@ -28,9 +30,13 @@ data class KeyboardUiState(
     val libraryEmpty: Boolean = false,
     val tabs: List<KeyboardTab> = listOf(KeyboardTab.Recents, KeyboardTab.Favorites),
     val tab: KeyboardTab = KeyboardTab.Recents,
-    /** Subcollections of the selected collection tab; empty hides the chip row. */
+    /** A folder opened from a chip (it has subfolders); null is the tab's own level. Shown as the back chip. */
+    val open: StickerCollection? = null,
+    /** Subcollections of [open], or of the selected collection tab; empty (and no [open]) hides the chip row. */
     val chips: List<StickerCollection> = emptyList(),
-    /** Selected chip; null is "All" (the whole tab). */
+    /** The [chips] that have subfolders of their own: tapping one opens it. */
+    val opens: Set<Long> = emptySet(),
+    /** Selected chip; null is "All" (all of [open], or the whole tab). */
     val chip: Long? = null,
     val kind: StickerKind = StickerKind.ALL,
     val stickers: List<Sticker> = emptyList(),
@@ -43,6 +49,7 @@ data class KeyboardUiState(
 private data class Choice(
     val tab: KeyboardTab?,
     val chip: Long?,
+    val open: Long? = null,
     val kind: StickerKind,
     val emoji: EmojiCategory = EmojiCategory.SMILEYS,
 )
@@ -88,15 +95,18 @@ class KeyboardModel(private val backend: LibraryBackend, scope: CoroutineScope) 
         .flatMapLatest { (lib, c) ->
             // A chosen tab that no longer exists (collection deleted or renamed) falls back to the start tab.
             val tab = c.tab?.let { chosen -> lib.tabs.firstOrNull { it.sameAs(chosen) } } ?: lib.start
-            val chips = keyboardChips(lib.collections, tab)
+            val open = validOpenLevel(lib.collections, tab, c.open)
+            val chips = keyboardChips(lib.collections, tab, open)
             val chip = c.chip?.takeIf { id -> chips.any { it.id == id } }
-            source(tab, chip).map { list ->
+            source(tab, chip ?: open).map { list ->
                 KeyboardUiState(
                     loaded = true,
                     libraryEmpty = lib.empty,
                     tabs = lib.tabs,
                     tab = tab,
+                    open = open?.let { id -> lib.collections.first { it.id == id } },
                     chips = chips,
+                    opens = chips.filter { opensLevel(lib.collections, it.id) }.mapTo(mutableSetOf()) { it.id },
                     chip = chip,
                     kind = c.kind,
                     stickers = list.filterKind(c.kind),
@@ -108,12 +118,22 @@ class KeyboardModel(private val backend: LibraryBackend, scope: CoroutineScope) 
         .stateIn(scope, SharingStarted.Eagerly, KeyboardUiState())
 
     fun selectTab(tab: KeyboardTab) {
-        choice.value = choice.value.copy(tab = tab, chip = null)
+        choice.value = choice.value.copy(tab = tab, chip = null, open = null)
     }
 
-    /** null selects "All". */
+    /** null selects "All". A chip with subfolders opens its level instead, on its "All". */
     fun selectChip(id: Long?) {
-        choice.value = choice.value.copy(tab = choice.value.tab ?: state.value.tab, chip = id)
+        val c = choice.value.copy(tab = choice.value.tab ?: state.value.tab)
+        choice.value = if (id != null && id in state.value.opens) c.copy(open = id, chip = null) else c.copy(chip = id)
+    }
+
+    /** Back chip: up one level, with the folder just left selected so the grid stays the same. */
+    fun leaveLevel() {
+        val s = state.value
+        val open = s.open ?: return
+        val tabId = (s.tab as? KeyboardTab.Collection)?.id
+        val above = open.parentId?.takeIf { it != tabId }
+        choice.value = choice.value.copy(tab = choice.value.tab ?: s.tab, open = above, chip = open.id)
     }
 
     fun selectKind(kind: StickerKind) {
