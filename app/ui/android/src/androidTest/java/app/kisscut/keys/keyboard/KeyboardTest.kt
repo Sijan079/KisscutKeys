@@ -504,14 +504,14 @@ class KeyboardTest {
         click(KeyboardTags.TOOLBAR_SWITCH, inTyping = true)
         waitFor { onMain { opened.takeIf { it == 1 } } }
 
-        click(KeyboardTags.TOOLBAR_EMOJI, inTyping = true)
-        waitFor { onMain { service().viewForTest.takeIf { it == KeyboardView.STICKERS } } }
-        val grid = waitFor { onMain { service().panelForTest?.findViewWithTag<View>(KeyboardTags.GRID_EMOJI) } }
-        waitFor { onMain { grid.isShown.takeIf { it } } }
-
-        click(KeyboardTags.LETTERS)
+        // One button for stickers and emoji: it opens the panel on the tab used last.
         click(KeyboardTags.TOOLBAR_STICKERS, inTyping = true)
         waitFor { onMain { service().viewForTest.takeIf { it == KeyboardView.STICKERS } } }
+        click(KeyboardTags.EMOJI)
+        click(KeyboardTags.LETTERS)
+        click(KeyboardTags.TOOLBAR_STICKERS, inTyping = true)
+        val grid = waitFor { onMain { service().panelForTest?.findViewWithTag<View>(KeyboardTags.GRID_EMOJI) } }
+        waitFor { onMain { grid.isShown.takeIf { it } } }
     }
 
     @Test

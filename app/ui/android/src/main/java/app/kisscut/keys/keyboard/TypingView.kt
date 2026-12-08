@@ -55,9 +55,6 @@ class TypingView(
         /** Opens the system keyboard list (hold Space, or the toolbar). */
         fun onSwitchKeyboard()
 
-        /** Toolbar: the sticker panel on its Emoji tab. */
-        fun onEmoji()
-
         /** Toolbar: the app's Settings screen. */
         fun onSettings()
 
@@ -487,16 +484,13 @@ class TypingView(
             KeyboardTags.TOOLBAR_STICKERS,
             stickersAllowed,
         ) { actions.onStickers() }
-        val emoji = button(R.drawable.ic_kb_emoji, R.string.kb_tab_emoji, KeyboardTags.TOOLBAR_EMOJI, stickersAllowed) {
-            actions.onEmoji()
-        }
         val settings = button(R.drawable.ic_kb_settings, R.string.kb_keyboard_settings, KeyboardTags.TOOLBAR_SETTINGS) {
             actions.onSettings()
         }
         val switch = button(R.drawable.ic_kb_keyboard, R.string.kb_switch_keyboard, KeyboardTags.TOOLBAR_SWITCH) {
             actions.onSwitchKeyboard()
         }
-        for (b in listOf(stickers, emoji)) addView(b, LayoutParams(dp(TOOLBAR_DP), MATCH))
+        addView(stickers, LayoutParams(dp(TOOLBAR_DP), MATCH))
         addView(View(context), LayoutParams(0, MATCH).apply { weight = 1f })
         for (b in listOf(settings, switch)) addView(b, LayoutParams(dp(TOOLBAR_DP), MATCH))
     }

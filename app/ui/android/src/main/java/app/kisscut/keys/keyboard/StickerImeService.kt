@@ -474,12 +474,6 @@ class StickerImeService : InputMethodService() {
             showPicker()
         }
 
-        override fun onEmoji() {
-            if (password) return
-            model?.selectTab(KeyboardTab.Emoji)
-            show(KeyboardView.STICKERS)
-        }
-
         override fun onSuggestion(word: String, keep: Boolean) {
             keystrokes++
             swipeChoices = null

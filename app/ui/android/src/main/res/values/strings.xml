@@ -202,7 +202,7 @@
     <string name="kb_key_search">Search</string>
     <string name="kb_key_done">Done</string>
     <string name="kb_key_go">Go</string>
-    <string name="kb_key_stickers">Stickers</string>
+    <string name="kb_key_stickers">Stickers and emoji</string>
     <string name="kb_type_alternate">Type %1$s</string>
     <string name="kb_tab_emoji">Emoji</string>
     <string name="settings_keyboard">Keyboard</string>
