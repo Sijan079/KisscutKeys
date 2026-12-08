@@ -181,18 +181,24 @@ class TypingLayoutTest {
 
     @Test
     fun enterRunsTheFieldActionOrTypesANewLine() {
-        val text = InputType.TYPE_CLASS_TEXT
-        assertEquals(EnterAction.Action(EditorInfo.IME_ACTION_SEND), enterAction(EditorInfo.IME_ACTION_SEND, text))
-        assertEquals(EnterAction.Action(EditorInfo.IME_ACTION_SEARCH), enterAction(EditorInfo.IME_ACTION_SEARCH, text))
-        assertEquals(EnterAction.NewLine, enterAction(EditorInfo.IME_ACTION_UNSPECIFIED, text))
-        assertEquals(EnterAction.NewLine, enterAction(EditorInfo.IME_ACTION_NONE, text))
+        assertEquals(EnterAction.Action(EditorInfo.IME_ACTION_SEND), enterAction(EditorInfo.IME_ACTION_SEND))
+        assertEquals(EnterAction.Action(EditorInfo.IME_ACTION_SEARCH), enterAction(EditorInfo.IME_ACTION_SEARCH))
+        assertEquals(EnterAction.NewLine, enterAction(EditorInfo.IME_ACTION_UNSPECIFIED))
+        assertEquals(EnterAction.NewLine, enterAction(EditorInfo.IME_ACTION_NONE))
+        // A paragraph box: Android's multi-line EditText adds the no-Enter-action flag itself.
         assertEquals(
             EnterAction.NewLine,
-            enterAction(EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION, text),
+            enterAction(EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION),
         )
+    }
+
+    @Test
+    fun aMultiLineSearchBoxStillSearches() {
+        // The Play Store search box (the user's phone, 2026-12-08) is multi-line with action Search and no flag;
+        // being multi-line no longer counts, so it searches.
         assertEquals(
-            EnterAction.NewLine,
-            enterAction(EditorInfo.IME_ACTION_SEND, text or InputType.TYPE_TEXT_FLAG_MULTI_LINE),
+            EnterAction.Action(EditorInfo.IME_ACTION_SEARCH),
+            enterAction(EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_FULLSCREEN),
         )
     }
 

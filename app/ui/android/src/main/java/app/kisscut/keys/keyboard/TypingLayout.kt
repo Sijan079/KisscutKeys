@@ -177,11 +177,12 @@ sealed interface EnterAction {
     data class Action(val id: Int) : EnterAction
 }
 
-fun enterAction(imeOptions: Int, inputType: Int): EnterAction {
+/**
+ * Only the field's own flag decides, like the platform keyboards: a multi-line search box (Play Store) still
+ * searches, and Android's multi-line EditText sets `IME_FLAG_NO_ENTER_ACTION` itself, so paragraphs get a new line.
+ */
+fun enterAction(imeOptions: Int): EnterAction {
     if (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return EnterAction.NewLine
-    val multiLine = inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
-        inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
-    if (multiLine) return EnterAction.NewLine
     val action = imeOptions and EditorInfo.IME_MASK_ACTION
     if (action == EditorInfo.IME_ACTION_UNSPECIFIED || action == EditorInfo.IME_ACTION_NONE) return EnterAction.NewLine
     return EnterAction.Action(action)

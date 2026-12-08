@@ -243,7 +243,7 @@ class StickerImeService : InputMethodService() {
         val start = fieldStart(info?.inputType ?: 0, view)
         typing?.apply {
             showPage(start.page)
-            setEnter(enterAction(info?.imeOptions ?: 0, info?.inputType ?: 0))
+            setEnter(enterAction(info?.imeOptions ?: 0))
             setStickersAllowed(start.stickersAllowed)
         }
         show(start.view)
@@ -458,7 +458,7 @@ class StickerImeService : InputMethodService() {
             finishWord()
             cursorMovedElsewhere()
             val info = currentInputEditorInfo
-            when (val action = enterAction(info?.imeOptions ?: 0, info?.inputType ?: 0)) {
+            when (val action = enterAction(info?.imeOptions ?: 0)) {
                 is EnterAction.Action -> currentInputConnection?.performEditorAction(action.id)
                 EnterAction.NewLine -> currentInputConnection?.commitText("\n", 1)
             }
