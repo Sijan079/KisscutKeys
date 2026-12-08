@@ -66,35 +66,56 @@ class Speller private constructor(
     fun isKnown(typed: String): Boolean = knownAsTyped(typed) != null
 
     /**
-     * Up to [limit] words for [typed], best first, in the typed word's case. A known word comes first as typed;
-     * then a fix pair ("cant" to "can't"), corrections (one or two typos) and completions ("tomo" to "tomorrow").
-     * Offensive words are never offered. Words that often follow [previous] rank higher.
+     * Up to [limit] words for [typed], best first, in the typed word's case: a fix pair ("cant" to "can't"),
+     * corrections (one or two typos) and completions ("tomo" to "tomorrow"). A known word typed is always offered,
+     * first unless a completion or [previous] makes another word clearly likelier ("see yo" gives "you", "yo");
+     * no correction outranks it. Words that often follow [previous] rank higher and complete from the first letter.
+     * Offensive words are never offered, nor ALL CAPS words for other lowercase letters ("CD" for "c").
      */
     fun suggest(typed: String, previous: String? = null, limit: Int = 3): List<String> {
         val k = key(typed)
         if (k.isEmpty() || !looksLikeAWord(typed)) return emptyList()
+        val lowerTyped = typed.none { it.isUpperCase() }
         val scored = HashMap<String, Double>()
         fun offer(word: Word, score: Double) {
             if (word.offensive) return
+            // "CD" for "c" is noise; for "cd" it is the same letters, so it may be offered.
+            if (lowerTyped && word.text.length > 1 && isAllCaps(word.text) && key(word.text) != k) return
             val prev = scored[word.text]
             if (prev == null || score > prev) scored[word.text] = score
         }
-        fixes[typed.lowercase()]?.let { fix -> scored[fix] = FIX_SCORE }
-        for ((entry, cost) in corrections(k, MAX_SUGGEST_COST)) {
-            offer(entry.word, entry.word.frequency - COST_WEIGHT * cost + pairBonus(previous, entry.word))
-        }
-        for (entry in completions(k)) {
-            val extra = entry.key.length - k.length
-            val score = entry.word.frequency - COMPLETION_BASE - COMPLETION_PER_CHAR * extra
-            offer(entry.word, score + pairBonus(previous, entry.word))
-        }
         val known = knownAsTyped(typed)
+        val knownScore = known?.let { it.frequency + KNOWN_BONUS + pairBonus(previous, it) }
+        // A fix pair from a real word ("bot" to "not") comes after the word as typed.
+        fixes[typed.lowercase()]?.let { fix -> scored[fix] = knownScore?.minus(1) ?: FIX_SCORE }
+        for ((entry, cost) in corrections(k, MAX_SUGGEST_COST)) {
+            val score = entry.word.frequency - COST_WEIGHT * cost + pairBonus(previous, entry.word)
+            // A typo match never outranks a real word typed: "bot" stays first, "not" comes next.
+            offer(entry.word, if (knownScore == null) score else min(score, knownScore - 1))
+        }
+        for (entry in completions(k)) offer(entry.word, completionScore(k, entry.word, entry.key, previous))
+        // Words that often follow the word before, from the first letter on: completions the index would skip.
+        if (previous != null && pairs != null) {
+            for (next in pairs.after(previous)) {
+                val nextKey = key(next.text)
+                if (nextKey.length <= k.length || !nextKey.startsWith(k)) continue
+                val word = indexes.firstNotNullOfOrNull { index -> index.byLower[next.text.lowercase()]?.firstOrNull() }
+                if (word != null) offer(word, completionScore(k, word, nextKey, previous))
+            }
+        }
+        if (known != null && knownScore != null) scored[known.text] = knownScore
         val ranked = scored.entries
             .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-            .map { withCase(typed, it.key) }
-        val first = if (known != null) listOf(typed) else emptyList()
-        return (first + ranked).distinct().take(limit)
+            .map { if (it.key == known?.text) typed else withCase(typed, it.key) }
+            .distinct()
+            .take(limit)
+        // The word as typed is always offered: second (the strip's left slot) when another word ranks first.
+        if (known == null || typed in ranked) return ranked
+        return (listOf(ranked.first(), typed) + ranked.drop(1)).take(limit)
     }
+
+    private fun completionScore(k: String, word: Word, wordKey: String, previous: String?): Double =
+        word.frequency - COMPLETION_BASE - COMPLETION_PER_CHAR * (wordKey.length - k.length) + pairBonus(previous, word)
 
     /**
      * The correction to apply when [typed] is finished (space or punctuation), or null to leave it alone.
@@ -315,6 +336,12 @@ class Speller private constructor(
         /** Words this long or longer may be autocorrected across two typos ("wlrdld" to "world"; user's call). */
         private const val LONG_WORD = 6
         private const val FIX_SCORE = 1_000.0
+
+        /**
+         * What typing a known word adds to it in suggestions: it stays first unless another word is clearly more
+         * likely ("see yo" suggests "you" first, "yo" next to it).
+         */
+        private const val KNOWN_BONUS = 30.0
         private const val COMPLETION_BASE = 20.0
         private const val COMPLETION_PER_CHAR = 6.0
         private const val COMPLETIONS_KEPT = 20

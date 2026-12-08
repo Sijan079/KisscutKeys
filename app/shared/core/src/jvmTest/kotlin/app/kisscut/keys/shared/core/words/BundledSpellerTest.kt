@@ -50,6 +50,33 @@ class BundledSpellerTest {
     }
 
     @Test
+    fun theWordBeforeCanOutrankARareTypedWord() {
+        for ((previous, typed, best) in listOf(Triple("see", "yo", "you"), Triple("thank", "yo", "you"))) {
+            val got = withPairs.suggest(typed, previous = previous)
+            assertEquals(best, got.first(), "$previous $typed: $got")
+            assertTrue(typed in got, "the typed word stays offered: $got")
+        }
+        for ((previous, typed) in listOf("the" to "form", null to "hello", "i" to "love", "you" to "are")) {
+            assertEquals(typed, withPairs.suggest(typed, previous = previous).first(), "$previous $typed")
+        }
+    }
+
+    @Test
+    fun theWordBeforeCompletesFromTheFirstLetter() {
+        assertEquals("you", withPairs.suggest("y", previous = "thank").first())
+        assertEquals("to", withPairs.suggest("t", previous = "going").first())
+    }
+
+    @Test
+    fun lowercaseTypingIsNotOfferedAcronyms() {
+        for ((previous, typed) in listOf("i" to "c", "want" to "t", "a" to "b", null to "c")) {
+            val got = withPairs.suggest(typed, previous = previous)
+            assertTrue(got.none { it.length > 1 && it.none(Char::isLowerCase) }, "$previous $typed: $got")
+        }
+        assertEquals("CD", speller.suggest("cd").first(), "the same letters may still get capitals")
+    }
+
+    @Test
     fun theWordBeforeLeavesRealWordsAndPlainCasesAlone() {
         for ((previous, typed) in listOf("the" to "sane", "i" to "cam", "you" to "cab", "i" to "lobe")) {
             assertNull(withPairs.autocorrect(typed, previous = previous), "$previous $typed")
