@@ -33,7 +33,18 @@ fun stripSlots(typed: String, suggestions: List<String>, fix: String?): List<Str
             next?.let { StripSlot(it, it, SlotKind.ALT) },
         )
     }
-    if (suggestions.isEmpty()) return emptyList()
-    fun alt(i: Int) = suggestions.getOrNull(i)?.let { StripSlot(it, it, SlotKind.ALT) }
-    return listOf(alt(1), StripSlot(suggestions[0], suggestions[0], SlotKind.BEST), alt(2))
+    return ranked(suggestions)
+}
+
+/**
+ * The three slots between words for next-word [guesses] (most likely first), laid out like suggestions; an empty
+ * list when there are none, so the row shows the toolbar or stays blank (docs/KEYBOARD.md, Next-word guesses).
+ */
+fun nextWordSlots(guesses: List<String>): List<StripSlot?> = ranked(guesses)
+
+/** Second choice, best (middle), third choice; empty for no words. */
+private fun ranked(words: List<String>): List<StripSlot?> {
+    if (words.isEmpty()) return emptyList()
+    fun alt(i: Int) = words.getOrNull(i)?.let { StripSlot(it, it, SlotKind.ALT) }
+    return listOf(alt(1), StripSlot(words[0], words[0], SlotKind.BEST), alt(2))
 }

@@ -165,6 +165,25 @@ class ComposerTest {
     }
 
     @Test
+    fun aNextWordGuessGoesInAfterTheWordBefore() {
+        typeAll("thank ")
+        val learnedBefore = learned.toList()
+        assertEquals(listOf(Edit.Commit("you ")), composer.next("you"))
+        assertEquals("you", composer.previous, "guesses chain: the guess is the next word before")
+        assertEquals(learnedBefore, learned, "a guess is a known word, nothing to learn")
+        // The word after a guess stands on its own, so it may be corrected.
+        typeAll("teh")
+        assertEquals(listOf(Edit.Commit("the ")), composer.type(" ", true))
+    }
+
+    @Test
+    fun noGuessGoesInWhileAWordIsTypedOrWithNoWordBefore() {
+        assertTrue(composer.next("you").isEmpty(), "no word before")
+        typeAll("thank yo")
+        assertTrue(composer.next("you").isEmpty(), "a word is being typed: that is a pick")
+    }
+
+    @Test
     fun keepingTheTypedWordStopsItBeingCorrectedInThisField() {
         typeAll("teh")
         assertEquals(listOf(Edit.Commit("teh ")), composer.pick("teh", keep = true))

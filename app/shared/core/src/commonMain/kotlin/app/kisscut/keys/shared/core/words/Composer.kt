@@ -137,6 +137,20 @@ class Composer(
     }
 
     /**
+     * A tapped next-word guess between words (docs/KEYBOARD.md, Next-word guesses): [text] goes in with a space after
+     * it and becomes the word before, so guesses can follow each other. Only when no word is being typed and there
+     * is a word before; otherwise nothing. Nothing is learned: a guess is a known word.
+     */
+    fun next(text: String): List<Edit> {
+        if (word.isNotEmpty() || before == null) return emptyList()
+        undo = null
+        atBoundary = true
+        lastCommitted = ' '
+        before = lastWordOf(text)
+        return listOf(Edit.Commit("$text "))
+    }
+
+    /**
      * A swiped word: a word still being typed is kept, with a space after it; otherwise a space goes first unless
      * the cursor already follows a space, a new line, the field start or an opening character ("@", "#", "(").
      * The swiped word is then the word being typed (underlined), so the strip can offer the other matches.

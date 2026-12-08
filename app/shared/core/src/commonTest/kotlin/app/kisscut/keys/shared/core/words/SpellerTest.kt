@@ -165,6 +165,22 @@ class SpellerTest {
     }
 
     @Test
+    fun theWordBeforeGuessesTheNextWord() {
+        assertEquals(listOf("cat", "car"), withPairs.predict("the"))
+        assertEquals(listOf("cat", "car"), withPairs.predict("The"), "the word before in any case")
+        assertEquals(listOf("cat"), withPairs.predict("the", limit = 1))
+        assertTrue(withPairs.predict("a").isEmpty(), "a word the table doesn't have")
+        assertTrue(speller.predict("the").isEmpty(), "no table, no guesses")
+    }
+
+    @Test
+    fun guessesAreKnownWordsAndNeverOffensive() {
+        val words = listOf(Word("the", 222), Word("cat", 100), Word("damn", 90, offensive = true))
+        val s = Speller(listOf(WordList(words, emptyMap())), WordPairs.parse("the\tdamn 255\tzebra 200\tcat 20\n"))
+        assertEquals(listOf("cat"), s.predict("the"))
+    }
+
+    @Test
     fun learnedWordsKeepThePairs() {
         assertEquals("cat", withPairs.withLearned(listOf("kisscut")).autocorrect("cax", previous = "the"))
     }

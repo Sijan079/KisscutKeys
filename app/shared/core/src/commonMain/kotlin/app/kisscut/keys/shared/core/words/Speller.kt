@@ -99,10 +99,7 @@ class Speller private constructor(
             for (next in pairs.after(previous)) {
                 val nextKey = key(next.text)
                 if (nextKey.length <= k.length || !nextKey.startsWith(k)) continue
-                // The table's own spelling first: "us" must not become "US".
-                val word = indexes.firstNotNullOfOrNull { index ->
-                    index.byLower[next.text.lowercase()]?.let { ws -> ws.firstOrNull { it.text == next.text } ?: ws[0] }
-                }
+                val word = wordFor(next.text)
                 if (word != null) offer(word, completionScore(k, word, nextKey, previous))
             }
         }
@@ -115,6 +112,26 @@ class Speller private constructor(
         // The word as typed is always offered: second (the strip's left slot) when another word ranks first.
         if (known == null || ranked.firstOrNull() == typed) return ranked
         return (listOf(ranked.first(), typed) + ranked.drop(1).filter { it != typed }).take(limit)
+    }
+
+    /**
+     * Up to [limit] words that often follow [previous], most likely first (docs/KEYBOARD.md, Next-word guesses):
+     * known words only, never offensive. Empty without the pair table or when it doesn't have [previous].
+     */
+    fun predict(previous: String, limit: Int = 3): List<String> {
+        if (pairs == null) return emptyList()
+        return pairs.after(previous).asSequence()
+            .mapNotNull { wordFor(it.text) }
+            .filterNot { it.offensive }
+            .map { it.text }
+            .distinct()
+            .take(limit)
+            .toList()
+    }
+
+    /** The known word for a pair-table word, in the table's own spelling first: "us" must not become "US". */
+    private fun wordFor(text: String): Word? = indexes.firstNotNullOfOrNull { index ->
+        index.byLower[text.lowercase()]?.let { ws -> ws.firstOrNull { it.text == text } ?: ws[0] }
     }
 
     private fun completionScore(k: String, word: Word, wordKey: String, previous: String?): Double =

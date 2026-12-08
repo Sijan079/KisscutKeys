@@ -68,6 +68,13 @@ class BundledSpellerTest {
     }
 
     @Test
+    fun theWordBeforeGuessesTheNextWord() {
+        assertEquals("you", withPairs.predict("thank").first())
+        assertEquals(3, withPairs.predict("i").size)
+        assertTrue(withPairs.predict("i").all { speller.isKnown(it) })
+    }
+
+    @Test
     fun lowercaseTypingIsNotOfferedAcronyms() {
         for ((previous, typed) in listOf("i" to "c", "want" to "t", "a" to "b", null to "c")) {
             val got = withPairs.suggest(typed, previous = previous)

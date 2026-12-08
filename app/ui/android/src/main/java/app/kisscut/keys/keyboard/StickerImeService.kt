@@ -361,7 +361,9 @@ class StickerImeService : InputMethodService() {
 
     /** Keeps the word being typed as it is (before Enter, stickers, emoji, a cursor slide or leaving the field). */
     private fun finishWord() {
-        if (aids) apply(composer.finish())
+        if (!aids) return
+        apply(composer.finish())
+        refreshStrip() // between words nothing is applied, but the word before is gone: no guesses left showing
     }
 
     /** Text this keyboard put in by other means (Enter, an emoji, a sticker): follow the next selection update. */
@@ -477,7 +479,8 @@ class StickerImeService : InputMethodService() {
         override fun onSuggestion(word: String, keep: Boolean) {
             keystrokes++
             swipeChoices = null
-            apply(composer.pick(word, keep))
+            // Between words a slot is a next-word guess; while typing it replaces the word.
+            apply(if (composer.current.isEmpty()) composer.next(word) else composer.pick(word, keep))
             typing?.shift?.typed()
             updateAutoCaps()
         }
@@ -513,8 +516,17 @@ class StickerImeService : InputMethodService() {
         val typing = typing ?: return
         val speller = speller
         val word = composer.current
-        if (!aids || word.isEmpty() || speller == null) {
+        if (!aids || speller == null) {
             typing.showSuggestions(emptyList())
+            return
+        }
+        if (word.isEmpty()) {
+            // Between words: guesses for the next word, or the toolbar (or a blank row) when there are none.
+            val previous = composer.previous ?: return typing.showSuggestions(emptyList())
+            stripJob = scope?.launch {
+                val slots = withContext(Dispatchers.Default) { nextWordSlots(speller.predict(previous)) }
+                if (composer.current.isEmpty() && composer.previous == previous) typing.showSuggestions(slots)
+            }
             return
         }
         swipeChoices?.let { (swiped, choices) ->

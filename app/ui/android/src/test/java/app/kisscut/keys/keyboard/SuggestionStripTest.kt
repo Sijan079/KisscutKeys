@@ -19,6 +19,19 @@ class SuggestionStripTest {
     }
 
     @Test
+    fun nextWordGuessesSitLikeSuggestions() {
+        assertEquals(
+            listOf(
+                StripSlot("God", "God", SlotKind.ALT),
+                StripSlot("you", "you", SlotKind.BEST),
+                StripSlot("goodness", "goodness", SlotKind.ALT),
+            ),
+            nextWordSlots(listOf("you", "God", "goodness")),
+        )
+        assertTrue(nextWordSlots(emptyList()).isEmpty(), "no guesses: the toolbar or a blank row")
+    }
+
+    @Test
     fun aComingFixSitsInTheMiddleWithTheTypedWordToKeep() {
         assertEquals(
             listOf(

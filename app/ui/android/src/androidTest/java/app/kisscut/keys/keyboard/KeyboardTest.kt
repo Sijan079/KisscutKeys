@@ -316,7 +316,19 @@ class KeyboardTest {
         waitFor { onMain { slotText(1) }.takeIf { it == "tomorrow" } }
         click(KeyboardTags.suggestion(1), inTyping = true)
         waitFor { scenarioText { it.plain }.takeIf { t -> t == "tomorrow " } }
-        // Between words the strip is gone; the row itself stays.
+    }
+
+    @Test
+    fun betweenWordsTheStripGuessesTheNextWordUntilEnter() {
+        focus { it.plain }
+        waitFor { onMain { service().spellerLoadedForTest }.takeIf { it } }
+        type(listOf("t", "h", "a", "n", "k", KeyboardTags.SPACE).map(::keyTag))
+        // The likeliest next word sits in the middle slot; a tap puts it in with a space.
+        waitFor { onMain { slotText(1) }.takeIf { it == "you" } }
+        click(KeyboardTags.suggestion(1), inTyping = true)
+        waitFor { scenarioText { it.plain }.takeIf { t -> t == "thank you " } }
+        // Enter drops the word before: no guesses, the strip is gone and the row itself stays.
+        click(KeyboardTags.ENTER, inTyping = true)
         waitFor {
             val strip = onMain { service().typingForTest?.findViewWithTag<View>(KeyboardTags.STRIP) }
             onMain { strip?.isShown == false }.takeIf { it }

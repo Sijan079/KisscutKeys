@@ -90,9 +90,16 @@ Which words usually follow which, so suggestions and corrections can use the pre
 ### Suggestion strip (M7)
 
 - One row above the letters, `TOOLBAR_DP` high, shared with the toolbar. It exists whenever Toolbar or Suggestions is on (`topRow`), in every field, so the keyboard never changes height (user's call: an empty row between words rather than a jump). The sticker panel grows by the same height.
-- While a word is being typed in a plain text field: three slots (`stripSlots`). Without a coming fix: second choice, best (bold, middle), third choice. When Autocorrect will change the word on Space: the typed word in quotes (left, keeps it), the fix (bold, middle, lime bar), the next choice. Between words: the toolbar icons if Toolbar is on, else a blank row.
+- While a word is being typed in a plain text field: three slots (`stripSlots`). Without a coming fix: second choice, best (bold, middle), third choice. When Autocorrect will change the word on Space: the typed word in quotes (left, keeps it), the fix (bold, middle, lime bar), the next choice. Between words: next-word guesses when there are any (Next-word guesses, below), else the toolbar icons if Toolbar is on, else a blank row.
 - Tapping a slot puts its word in with a space (`Composer.pick`); the quoted word also stops that word being corrected again in the field. Slots are 1/3 of the width and 48 dp high; TalkBack reads the word, or "Keep teh".
 - The lookup runs off the main thread on each keystroke and a result for a word that has changed since is dropped, so typing never waits on it.
+
+### Next-word guesses (M7b)
+
+- After the keyboard's own space, while `Composer.previous` holds the word before, the strip shows up to three words that often follow it (`Speller.predict`, from the word-pair table; known words only, never offensive), laid out like suggestions (`nextWordSlots`): second, best (bold, middle), third. Same switch as suggestions (Settings, Suggestions), and the same fields.
+- The guesses take the whole row, the toolbar included (user's call, 2026-12-08: three guesses, the toolbar only when there are none). So with Toolbar on, the sticker button is out of reach while guesses show; it is back at a sentence start, after Enter, a cursor move or in a new field, where there is no word before.
+- Tapping a guess puts it in with a space (`Composer.next`) and makes it the word before, so guesses follow each other ("thank" gives "you", then the words after "you"). Nothing is learned from a guess.
+- No word before (field start, after punctuation other than a space, Enter, a sticker, a cursor move): no guesses. Enter refreshes the row so old guesses never stay up. The lookup reads at most 12 pairs, off the main thread like suggestions.
 
 ### Swipe typing (M7)
 
