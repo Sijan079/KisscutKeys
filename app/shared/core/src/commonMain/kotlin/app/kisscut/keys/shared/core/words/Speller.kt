@@ -99,7 +99,10 @@ class Speller private constructor(
             for (next in pairs.after(previous)) {
                 val nextKey = key(next.text)
                 if (nextKey.length <= k.length || !nextKey.startsWith(k)) continue
-                val word = indexes.firstNotNullOfOrNull { index -> index.byLower[next.text.lowercase()]?.firstOrNull() }
+                // The table's own spelling first: "us" must not become "US".
+                val word = indexes.firstNotNullOfOrNull { index ->
+                    index.byLower[next.text.lowercase()]?.let { ws -> ws.firstOrNull { it.text == next.text } ?: ws[0] }
+                }
                 if (word != null) offer(word, completionScore(k, word, nextKey, previous))
             }
         }
@@ -110,8 +113,8 @@ class Speller private constructor(
             .distinct()
             .take(limit)
         // The word as typed is always offered: second (the strip's left slot) when another word ranks first.
-        if (known == null || typed in ranked) return ranked
-        return (listOf(ranked.first(), typed) + ranked.drop(1)).take(limit)
+        if (known == null || ranked.firstOrNull() == typed) return ranked
+        return (listOf(ranked.first(), typed) + ranked.drop(1).filter { it != typed }).take(limit)
     }
 
     private fun completionScore(k: String, word: Word, wordKey: String, previous: String?): Double =

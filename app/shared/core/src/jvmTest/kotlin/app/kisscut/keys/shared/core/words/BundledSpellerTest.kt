@@ -54,7 +54,7 @@ class BundledSpellerTest {
         for ((previous, typed, best) in listOf(Triple("see", "yo", "you"), Triple("thank", "yo", "you"))) {
             val got = withPairs.suggest(typed, previous = previous)
             assertEquals(best, got.first(), "$previous $typed: $got")
-            assertTrue(typed in got, "the typed word stays offered: $got")
+            assertEquals(typed, got[1], "the typed word stays offered, in the left slot: $got")
         }
         for ((previous, typed) in listOf("the" to "form", null to "hello", "i" to "love", "you" to "are")) {
             assertEquals(typed, withPairs.suggest(typed, previous = previous).first(), "$previous $typed")
