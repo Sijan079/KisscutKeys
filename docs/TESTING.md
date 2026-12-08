@@ -53,7 +53,7 @@ See `docs/IMPORT_EXPORT.md` Tests. Use small fixture files (a few KB) in `src/te
 - Field that does not accept images triggers the clipboard fallback and hint.
 - Password field opens on letters with the sticker key off.
 - Switching tabs and chips shows the right stickers; a folder two levels down is reached through its parent's chip, and the back chip goes up.
-- Typing: Shift, letters, space and Backspace produce the right text; Enter runs a Send action; the sticker and ABC keys swap views.
+- Typing: Shift, letters, space and Backspace produce the right text; Enter runs a Send action (and on the JVM, `TypingLayoutTest`: a multi-line search box still searches, the no-Enter-action flag types a new line); the sticker and ABC keys swap views; the toolbar's one Stickers and emoji button reopens the panel on the tab used last.
 - Learned words (M7a): an undone correction is learned and not corrected in the next field, and saved to the file; Clear applies to the running keyboard at once; words typed twice are learned, but never in the incognito field (`IME_FLAG_NO_PERSONALIZED_LEARNING`), the password field, or with Learn new words off. The tests point the learned-words file at `files/ime-test/no_backup/`.
 - Speed (`SpellerTimingTest`, on the phone): keystroke p95 under 16 ms with the bundled list alone and with the full 5,000 learned words; a swipe under 250 ms.
 
