@@ -10,6 +10,8 @@ Goal: Claude Code can verify its own work without a human. Cheapest checks first
 | Database | `app/shared/db/src/androidInstrumentedTest` (or JVM with Room KMP in-memory where supported) | `gradlew test` or `connectedAndroidTest` | DAOs, recursive CTE, FK behavior, migrations |
 | Instrumented UI | `app/ui/android/src/androidTest` | `gradlew connectedAndroidTest` | Compose screens, navigation, share-sheet intent |
 | Keyboard | same, with `ImeTestActivity` | `connectedAndroidTest` + adb | panel shows, insertion commits, fallback |
+
+On GitHub (`.github/workflows/build.yml`): every push to `main` and every pull request runs `gradlew test`, `:ui:android:lintDebug` and `assembleDebug` on Ubuntu with JDK 21; reports are kept for 7 days when it fails. Device tests need a phone and stay local.
 | Visual check | emulator + screenshot | adb | compare against the artifact designs |
 
 ## Order of work
