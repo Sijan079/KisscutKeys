@@ -46,7 +46,7 @@ settings.json        (optional)
 
 ### settings.json (optional: in "Back up everything", never in a shared collection)
 
-`{ "theme": "system" }`. Unknown keys ignored. `animateStickers` joins in M9 with playback. `keyboard_setup_dismissed` is never exported.
+`{ "theme": "system" }`. Unknown keys ignored. `animateStickers` joins in MX with playback. `keyboard_setup_dismissed` is never exported.
 
 ## Export
 
@@ -58,7 +58,7 @@ settings.json        (optional)
 
 ## Stored format (every import: share sheet, picker, pack)
 
-Built in ROADMAP M4.5: still images in `StickerImporter` with `AndroidStillConverter`; GIFs in pure Kotlin (`shared:core` package `gif`: `GifReader`, `GifCanvas`, `GifShrinker`, `GifWriter`, called through `shrinkGif`).
+Built in ROADMAP M4.2: still images in `StickerImporter` with `AndroidStillConverter`; GIFs in pure Kotlin (`shared:core` package `gif`: `GifReader`, `GifCanvas`, `GifShrinker`, `GifWriter`, called through `shrinkGif`).
 
 Goal: a library of thousands of stickers stays in the hundreds of MB, with no visible quality loss on a phone.
 

@@ -70,7 +70,7 @@ object KeyboardTags {
 
 /**
  * Sticker tiles for the panel grid. Thumbnails only (docs/KEYBOARD.md, Performance); animated stickers show
- * their first frame, like the Library, until playback-while-visible lands in M9.
+ * their first frame, like the Library, until playback-while-visible lands in MX.
  */
 class StickerAdapter(
     private val palette: KeyboardPalette,

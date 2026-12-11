@@ -350,7 +350,7 @@ class FakeThumbnailer : Thumbnailer {
     }
 }
 
-/** By default "converts" to a bigger, unscaled WebP, so the received bytes are kept (the pre-M4.5 behavior). */
+/** By default "converts" to a bigger, unscaled WebP, so the received bytes are kept (the pre-M4.2 behavior). */
 class FakeStillConverter : StillConverter {
     var calls = 0
     var last: ConvertedStill? = null

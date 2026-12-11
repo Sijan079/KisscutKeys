@@ -98,4 +98,4 @@ Native Android Views (RecyclerView), not Compose. Reasons: `InputMethodService` 
 - Package ID: `app.kisscut.keys` (user confirmed 2026-11-22, see `docs/BRAND.md`). It cannot change after the first Play upload.
 - Free-tier limits for the $1 unlock.
 - Whether to add Koin.
-- Shrinking animated stickers: decided for GIF (own Kotlin encoder, no library, ROADMAP M4.5). Animated WebP would need libwebp; still undecided, stored unchanged.
+- Shrinking animated stickers: decided for GIF (own Kotlin encoder, no library, ROADMAP M4.2). Animated WebP would need libwebp; still undecided, stored unchanged.

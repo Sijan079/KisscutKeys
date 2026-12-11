@@ -4,11 +4,11 @@ The keyboard is an `InputMethodService` in the Android app module (`keyboard` pa
 
 ## Purpose
 
-A basic typing keyboard plus the sticker panel (typing added in ROADMAP M4.2, user's call). Letters, numbers and symbols, with English suggestions, autocorrect and swipe typing from ROADMAP M7 (sections below); no emoji search. A sticker key swaps the letters for the sticker panel and an ABC key swaps back. Holding the space bar opens the system keyboard list, to switch to another keyboard (no globe key since M6.7, user's call; Gboard does the same, and most phones also show their own switch button).
+A basic typing keyboard plus the sticker panel (typing added in ROADMAP M4.1, user's call). Letters, numbers and symbols, with English suggestions, autocorrect and swipe typing from ROADMAP M7 (sections below); no emoji search. A sticker key swaps the letters for the sticker panel and an ABC key swaps back. Holding the space bar opens the system keyboard list, to switch to another keyboard (no globe key since M6 step 7, user's call; Gboard does the same, and most phones also show their own switch button).
 
 Privacy: keys are sent to the field as they are pressed. Nothing typed is logged, read back or sent anywhere. The only typing kept is new words for the personal word list, on this phone only (Learned words; never in password, email, web address, no-suggestion or incognito fields). The only reads of the field are the cursor's caps mode (for auto-capitalization) and the editor's action (Send, Search, Done) for the Enter key. Moving the cursor uses arrow key events, which read nothing.
 
-### Typing layout (M4.2)
+### Typing layout (M4.1)
 
 - Letters: `q`-`p`, `a`-`l`, then Shift, `z`-`m`, Backspace; bottom row `?123`, sticker key, comma, space (labelled "Space"), period, Enter. The sticker key shows a sticker with a peeled corner and no face, so it is never confused with the Emoji tab's smiley.
 - Shift: tap for one capital, double-tap for caps lock. Auto-capital at sentence start when the field asks for it (`getCursorCapsMode`).
@@ -17,7 +17,7 @@ Privacy: keys are sent to the field as they are pressed. Nothing typed is logged
 - Backspace repeats while held. Keys give a light haptic tap.
 - Key popups (M6): a bubble shows the pressed key above it; the key types on release. Holding a key with alternates (accents on e a o u i n c s y z, punctuation on the period) for 350 ms opens a row with the most common choice above the finger; slide to pick, release to type. Accents follow Shift (one with no one-letter capital, like `ß`, stays as it is). TalkBack gets each alternate as a key action ("Type é").
 - Cursor slide (M6): sliding a finger on the space bar past the touch slop moves the cursor one character per 12 dp, with a tick per step, and types no space. The keyboard sends arrow key events (DPAD left and right), so the field moves its own cursor and nothing is read.
-- Hold Space (M6.7): holding the space bar still for 500 ms opens the system keyboard list and types nothing; sliding first cancels it. TalkBack gets "Switch keyboard" as an action on the space bar.
+- Hold Space (M6 step 7): holding the space bar still for 500 ms opens the system keyboard list and types nothing; sliding first cancels it. TalkBack gets "Switch keyboard" as an action on the space bar.
 - Number and phone fields open on the `?123` page. Password fields open on letters and the sticker key is off.
 - The keyboard opens on the view used last (letters or stickers), except in password, number and phone fields.
 - Same panel height as the sticker panel, same tokens: keys on Raised, special keys on Line, Enter on Lime.
@@ -29,7 +29,7 @@ In the app's Settings screen, Keyboard group:
 - Sound on key press (default off): the system key-click sound, a little under media volume. Plays even when the phone's Touch sounds are off (this switch is the setting).
 - Vibrate on key press (default on): the light haptic tap.
 - Number row (default off): digits 1 to 0 above the letters. The panel grows by one key row, so keys keep their size.
-- Toolbar (default off, M6.7): a 48 dp row above the letters, on every page. Left: one Stickers and emoji button (the sticker key's icon; the panel opens on the tab used last, Emoji included), dimmed in password fields. It used to sit next to a separate Emoji button that opened the same panel on its Emoji tab; merged as duplicative (user's call, 2026-12-08). Right: Keyboard settings (a gear; opens the app on Settings through `MainActivity.EXTRA_OPEN_SETTINGS`) and Switch keyboard (the system keyboard list). The sticker key leaves the bottom row; the panel grows by the toolbar's height, so keys keep their size. Design: "Space key" page, option B.
+- Toolbar (default off, M6 step 7): a 48 dp row above the letters, on every page. Left: one Stickers and emoji button (the sticker key's icon; the panel opens on the tab used last, Emoji included), dimmed in password fields. It used to sit next to a separate Emoji button that opened the same panel on its Emoji tab; merged as duplicative (user's call, 2026-12-08). Right: Keyboard settings (a gear; opens the app on Settings through `MainActivity.EXTRA_OPEN_SETTINGS`) and Switch keyboard (the system keyboard list). The sticker key leaves the bottom row; the panel grows by the toolbar's height, so keys keep their size. Design: "Space key" page, option B.
 - Keyboard height: Small (0.85x), Normal, Large (1.15x). The letters and the sticker panel share the height.
 
 Sound and vibration apply on the next tap (`KeyFeedback` reads them each time). Number row, toolbar and height rebuild the views when the next field opens, like the theme. Not part of backups or shared packs.
@@ -38,7 +38,7 @@ Sound and vibration apply on the next tap (`KeyFeedback` reads them each time). 
 
 - First tab of the sticker panel (user's call, 2026-11-23: a tab, not a key on the letters). Never the tab the panel opens on.
 - Category chips in the chip row: Smileys, People, Animals and nature, Food and drink, Activities, Travel and places, Objects, Symbols. The chosen category is kept while the keyboard runs.
-- A tap types the emoji as text, like a key. No recent emoji (user's call, M6: nothing typed was stored then; learned words since M7a did not change this), no search, no skin tones.
+- A tap types the emoji as text, like a key. No recent emoji (user's call, M6: nothing typed was stored then; learned words since M7.1 did not change this), no search, no skin tones.
 - The All/Static/GIF switch is hidden (kept in place, so the row does not jump). Works with an empty library.
 - The list lives in code (UI strings carry no emoji); emoji the phone cannot draw are left out, so older phones show no empty boxes. Symbols that default to text style (heart, plane, arrows) carry U+FE0F so they show and send in color; a JVM test checks this.
 
@@ -50,9 +50,9 @@ English words for suggestions, autocorrect and swipe (used from M7 step 2 on). S
 
 Both files say in their header that they were changed from the source. `shared:core` `words.WordList` parses them (strict: a malformed line fails with its line number). The license text ships in `assets/licenses/` and shows on Settings, Open-source licenses.
 
-### Word pairs (M7b)
+### Word pairs (M7.2)
 
-Which words usually follow which, so suggestions and corrections can use the previous word (from M7b step 3 on). Source: Google Books Ngram Viewer v3 (20200217), English Fiction 2-grams, 47 files, about 25 GB (Creative Commons Attribution 3.0; credit and license text in `assets/licenses/CC-BY-3.0-Google-Books-Ngram.txt`, on Settings, Open-source licenses). Fiction is the smallest English set and the closest to chat; book English, so personal learning covers slang. Built once in a cloud session that streamed the files; the build script is not kept in the repo (user's call, 2026-11-28), so a rebuild means writing it again from these rules. It kept the pairs where both words are in `en_US.txt` (a capitalized word counts as its lowercase form, so "The" is "the"; tagged tokens like `clan_NOUN` and punctuation never match) and wrote `assets/words/en_US_pairs.txt`:
+Which words usually follow which, so suggestions and corrections can use the previous word (from M7.2 step 3 on). Source: Google Books Ngram Viewer v3 (20200217), English Fiction 2-grams, 47 files, about 25 GB (Creative Commons Attribution 3.0; credit and license text in `assets/licenses/CC-BY-3.0-Google-Books-Ngram.txt`, on Settings, Open-source licenses). Fiction is the smallest English set and the closest to chat; book English, so personal learning covers slang. Built once in a cloud session that streamed the files; the build script is not kept in the repo (user's call, 2026-11-28), so a rebuild means writing it again from these rules. It kept the pairs where both words are in `en_US.txt` (a capitalized word counts as its lowercase form, so "The" is "the"; tagged tokens like `clan_NOUN` and punctuation never match) and wrote `assets/words/en_US_pairs.txt`:
 - Counts from books of 1950 on. Pairs seen fewer than 40 times are dropped, offensive next words too (they are never suggested); each word keeps its 12 most likely next words.
 - Words are merged by lowercase on both sides ("US" and "us", "God" and "god"): previous words are written in lowercase, a next word in its most common spelling.
 - One line per previous word: `previous<TAB>next score[<TAB>next score...]`, most likely first, scores 1-255 (log of the count). 46,550 previous words, 533,866 pairs, 4.4 MB (1.7 MB compressed; the APK compresses it).
@@ -68,7 +68,7 @@ Which words usually follow which, so suggestions and corrections can use the pre
 - Autocorrect never changes a known word, a word with digits or symbols, ALL CAPS, MixedCase, chat shorthand (`CHAT_WORDS`: lol, thx, idk and similar; "thx" otherwise became "the"), a word the user undid, or into an offensive word. A fix pair applies only when the typed word is not a real word ("bot" stays, "not" is suggested). Otherwise one typo at most (two from 6 letters on), a target with frequency 60 or more, at least 3 letters, and a lead of 25 over the runner-up; apostrophe and case-only fixes ("dont", "i") always apply.
 - Speed (Redmi M2103K19G, debug build, `SpellerTimingTest`): 8 ms median and 14 ms at the 95th percentile per keystroke; loading the list takes about 2.5 s, so it loads off the main thread once per keyboard start.
 
-### Learned words (M7a)
+### Learned words (M7.1)
 `shared:core` `words.PersonalWords` holds names, slang and Taglish the bundled lists lack. Pure and immutable; the keyboard decides which words reach it.
 - A word typed twice (`LEARN_COUNT`) and left alone by autocorrect is learned; a word whose autocorrection the user undid is learned at once. Counting ignores case; once typed in lower case the word stays lower case ("Kain" at a sentence start, then "kain").
 - Never kept: digits or symbols, fewer than two letters, more than 32 characters. A word seen once is dropped 30 days after it was last seen (user's call: kept across days, not just one sitting). At most 5,000 learned and 2,000 not-yet-learned words; the least recently seen go first.
@@ -79,7 +79,7 @@ Which words usually follow which, so suggestions and corrections can use the pre
 
 ### Typing pipeline (M7)
 
-- Privacy: the keyboard reads nothing from the field except, when a word starts where it did not put the cursor itself (a box that already has text, after a tap, Enter, a sticker or a Backspace), the one character before the cursor, to see whether that word stands on its own; it keeps nothing (user's call, 2026-11-25, after Discord kept drafts and the first word never got corrected). In plain text fields it holds only the word being typed, built from its own key presses (`shared:core` `words.Composer`), and shows it underlined with `setComposingText`; the word is dropped when it ends. For word pairs (M7b) it also holds the word it committed just before (`Composer.previous`), in memory only, while only its own space follows it: punctuation other than a space, Enter, a sticker, a cursor move, a Backspace the field handles and a new field drop it, and so does a word that didn't stand on its own. Nothing typed is stored, learned or sent. The setup screen says so.
+- Privacy: the keyboard reads nothing from the field except, when a word starts where it did not put the cursor itself (a box that already has text, after a tap, Enter, a sticker or a Backspace), the one character before the cursor, to see whether that word stands on its own; it keeps nothing (user's call, 2026-11-25, after Discord kept drafts and the first word never got corrected). In plain text fields it holds only the word being typed, built from its own key presses (`shared:core` `words.Composer`), and shows it underlined with `setComposingText`; the word is dropped when it ends. For word pairs (M7.2) it also holds the word it committed just before (`Composer.previous`), in memory only, while only its own space follows it: punctuation other than a space, Enter, a sticker, a cursor move, a Backspace the field handles and a new field drop it, and so does a word that didn't stand on its own. Nothing typed is stored, learned or sent. The setup screen says so.
 - Where: plain text fields only (`allowsTypingAids`): never in password, number, phone, date, email or web address fields, fields flagged "no suggestions", or fields with no input type. Elsewhere, and when both Autocorrect and Suggestions are off, keys go straight to the field as before.
 - Letters, digits and apostrophes extend the word. Space and `. , ! ? ; :` end it and may autocorrect it (only when Autocorrect is on); other symbols end it as typed. Only a word that starts at a word boundary is corrected (the field start, or right after a space or new line), so "gmail" in "john@gmail.com", "@teh" and "#teh" are left alone. After the keyboard's own space it knows; otherwise it checks the one character before the cursor once, when the word starts. Enter, the sticker or emoji panel, a space-bar cursor slide, switching keyboards and leaving the field keep it as typed.
 - Backspace shortens the word; right after an autocorrection it puts back what was typed (deleting only the correction it just wrote) and that word is not corrected again in this field.
@@ -94,7 +94,7 @@ Which words usually follow which, so suggestions and corrections can use the pre
 - Tapping a slot puts its word in with a space (`Composer.pick`); the quoted word also stops that word being corrected again in the field. Slots are 1/3 of the width and 48 dp high; TalkBack reads the word, or "Keep teh".
 - The lookup runs off the main thread on each keystroke and a result for a word that has changed since is dropped, so typing never waits on it.
 
-### Next-word guesses (M7b)
+### Next-word guesses (M7.2)
 
 - After the keyboard's own space, while `Composer.previous` holds the word before, the strip shows up to three words that often follow it (`Speller.predict`, from the word-pair table; known words only, never offensive), laid out like suggestions (`nextWordSlots`): second, best (bold, middle), third. Same switch as suggestions (Settings, Suggestions), and the same fields.
 - The guesses take the whole row, the toolbar included (user's call, 2026-12-08: three guesses, the toolbar only when there are none). So with Toolbar on, the sticker button is out of reach while guesses show; it is back at a sentence start, after Enter, a cursor move or in a new field, where there is no word before.
@@ -118,7 +118,7 @@ All in `app/ui/android/src/main/java/app/kisscut/keys/keyboard/`:
 - `StickerPanelView`: tab row (Emoji, Recents, Favorites, top-level collections, Unsorted while non-empty), subcollection chip row (emoji categories on the Emoji tab; a chip whose folder has subfolders reads "Name ›" and opens that level in the same row, with a "‹ Name" back chip first, then All and its subfolders; back goes up one level and keeps the folder just left selected; user's call, 2026-11-28), `RecyclerView` with `GridLayoutManager`, bottom bar (ABC, All/Static/GIF, Backspace). ABC returns to the letters; long-press opens the system keyboard list.
 - `KeyboardModel`: the sticker panel's state (tab, chip, kind, stickers), unit-tested with the fake library.
 - `EmojiCatalog.kt` (`EmojiCategory`): the built-in emoji list by category, JVM-tested. `EmojiAdapter`: the emoji grid; drops emoji the phone's font cannot draw (`Paint.hasGlyph`).
-- `StickerAdapter`: binds thumbnails with Coil (ImageViews). Animated stickers show their first frame; playback while visible is ROADMAP M9.
+- `StickerAdapter`: binds thumbnails with Coil (ImageViews). Animated stickers show their first frame; playback while visible is ROADMAP MX.
 - `KeyFeedback`: key sound and vibration as set in Settings. Settings live in `settings/KeyboardSettings.kt`.
 - `StickerInserter`: sends a sticker (see Inserting a sticker). `InputFields.kt`: password detection. `KeyboardPalette`: Theme.kt tokens as ARGB ints.
 - Shared rules in `app/shared/core`: `InsertPlan.kt` (MIME matching and the insert route) and `KeyboardTabs.kt` (tabs, chips, start tab).
@@ -186,7 +186,7 @@ Enable and select the IME via adb: `adb shell ime enable <APP_ID>/<service class
 
 | App | Device | Date | Build | Typing | Still sticker | GIF | Notes |
 |---|---|---|---|---|---|---|---|
-| Discord | Xiaomi M2103K19G (user's phone) | 2026-11-21 | M4.2 (stickers stored as received: PNG/WebP/GIF) | works | works | works | Direct insert vs clipboard paste not noted; re-check after M4.5 makes WebP the stored format |
+| Discord | Xiaomi M2103K19G (user's phone) | 2026-11-21 | M4.1 (stickers stored as received: PNG/WebP/GIF) | works | works | works | Direct insert vs clipboard paste not noted; re-check after M4.2 makes WebP the stored format |
 
 Types each app's message box accepts from keyboards, read with the debug-only `FieldTypesLog` (`adb logcat -s StickerFieldTypes`; on the user's phone run `adb logcat -G 16M` first, the default 256 KB buffer drops lines). Same phone, 2026-11-22.
 
