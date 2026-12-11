@@ -4,6 +4,7 @@ import app.kisscut.keys.shared.core.CollectionRepository
 import app.kisscut.keys.shared.core.CollectionSummary
 import app.kisscut.keys.shared.core.DeleteMode
 import app.kisscut.keys.shared.core.StickerRepository
+import app.kisscut.keys.shared.core.tags.TagRepository
 import app.kisscut.keys.shared.db.Sticker
 import app.kisscut.keys.shared.db.StickerCollection
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,9 @@ interface LibraryBackend {
     fun observeCollections(): Flow<List<StickerCollection>>
     fun observeSummaries(): Flow<Map<Long, CollectionSummary>>
 
+    /** Stickers with a tag word or collection name matching [query] (TagRepository.search); empty for a blank one. */
+    fun search(query: String): Flow<List<Sticker>>
+
     suspend fun moveStickers(ids: List<Long>, collectionId: Long?)
     suspend fun setFavorite(ids: List<Long>, value: Boolean)
     suspend fun deleteStickers(ids: List<Long>)
@@ -37,6 +41,7 @@ interface LibraryBackend {
 class AppLibraryBackend(
     private val stickers: StickerRepository,
     private val collections: CollectionRepository,
+    private val tags: TagRepository,
 ) : LibraryBackend {
     override fun observeAll() = stickers.observeAll()
     override fun observeFavorites() = stickers.observeFavorites()
@@ -46,6 +51,7 @@ class AppLibraryBackend(
     override fun observeInTree(collectionId: Long) = stickers.observeInTree(collectionId)
     override fun observeCollections() = collections.observeAll()
     override fun observeSummaries() = collections.observeSummaries()
+    override fun search(query: String) = tags.search(query)
 
     override suspend fun moveStickers(ids: List<Long>, collectionId: Long?) = stickers.moveTo(ids, collectionId)
     override suspend fun setFavorite(ids: List<Long>, value: Boolean) = stickers.setFavorite(ids, value)

@@ -76,6 +76,13 @@ object KeyboardTags {
     fun passwordChip(index: Int) = "password:chip:$index"
     const val PASSWORD_PINNED = "password:pinned"
 
+    // Sticker search: the panel's search button, the search line, its close button, the results row, "No stickers"
+    const val SEARCH = "kb:search"
+    const val SEARCH_LINE = "search:line"
+    const val SEARCH_CLOSE = "search:close"
+    const val SEARCH_RESULTS = "search:results"
+    const val SEARCH_EMPTY = "search:empty"
+
     // Suggestion strip, slots 0 to 2 left to right
     const val STRIP = "strip"
     fun suggestion(slot: Int) = "strip:$slot"
@@ -89,6 +96,8 @@ class StickerAdapter(
     private val palette: KeyboardPalette,
     private val thumbnailOf: (Sticker) -> File?,
     private val onTap: (Sticker) -> Unit,
+    /** Fixed tile size for a sideways row (search results); 0 lets a grid size them by width. */
+    private val tileSizePx: Int = 0,
 ) : ListAdapter<Sticker, StickerAdapter.Holder>(Diff) {
 
     /** Collection names for content descriptions. */
@@ -109,7 +118,11 @@ class StickerAdapter(
 
     override fun getItemId(position: Int) = getItem(position).id
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(Tile(parent.context, palette))
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
+        Tile(parent.context, palette).apply {
+            if (tileSizePx > 0) layoutParams = RecyclerView.LayoutParams(tileSizePx, tileSizePx)
+        },
+    )
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val sticker = getItem(position)

@@ -83,7 +83,7 @@ class AppContainer(
     val importer: StickerImporter by lazy {
         StickerImporter(stickers, fileStore, AndroidThumbnailer(), AndroidStillConverter())
     }
-    val libraryBackend: LibraryBackend by lazy { AppLibraryBackend(stickers, collections) }
+    val libraryBackend: LibraryBackend by lazy { AppLibraryBackend(stickers, collections, tags) }
 
     /** Sticker tags and search (M8). */
     val tags: TagRepository by lazy { TagRepository(database) }

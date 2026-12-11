@@ -8,6 +8,7 @@ import app.kisscut.keys.shared.core.PREVIEW_COUNT
 import app.kisscut.keys.shared.core.canMoveCollection
 import app.kisscut.keys.shared.core.collectionAncestors
 import app.kisscut.keys.shared.core.summarizeCollections
+import app.kisscut.keys.shared.core.tags.TagRepository
 import app.kisscut.keys.shared.db.CollectionWithCount
 import app.kisscut.keys.shared.db.Sticker
 import app.kisscut.keys.shared.db.StickerCollection
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.map
 class FakeLibraryBackend : LibraryBackend {
     val stickers = MutableStateFlow<List<Sticker>>(emptyList())
     val collections = MutableStateFlow<List<StickerCollection>>(emptyList())
+
+    /** Tags by sticker id, for [search]. */
+    val tags = MutableStateFlow<Map<Long, List<String>>>(emptyMap())
     private var nextId = 1000L
 
     fun addCollection(id: Long, name: String, parentId: Long?, sortOrder: Int = id.toInt()) {
@@ -58,6 +62,17 @@ class FakeLibraryBackend : LibraryBackend {
         val ids = subtree(all, collectionId)
         l.filter { it.collectionId in ids }
     }.newestFirst()
+
+    /** Like TagRepository.search: a tag word starting with the query, or a collection name containing it. */
+    override fun search(query: String) = combine(stickers, collections, tags) { l, all, t ->
+        val q = TagRepository.normalize(query)
+        if (q.isEmpty()) return@combine emptyList()
+        val names = all.associate { it.id to it.name.lowercase() }
+        l.filter { s ->
+            t[s.id].orEmpty().any { tag -> tag.startsWith(q) || " $q" in tag } ||
+                names[s.collectionId]?.let(TagRepository::normalize)?.contains(q) == true
+        }.sortedWith(compareByDescending<Sticker> { it.useCount }.thenByDescending { it.addedAt })
+    }
 
     override fun observeCollections() = collections.map { l -> l.sortedWith(compareBy({ it.sortOrder }, { it.id })) }
 

@@ -125,6 +125,12 @@ class TypingView(
     private var clipboardClips: List<Clip> = emptyList()
     private var clipboardNow = 0L
 
+    /** Sticker search is open ([showSearch]): the top row shows [searchLine], if given, over everything else. */
+    var searching = false
+        private set
+    private var searchLine: View? = null
+    private var searchHolder: FrameLayout? = null
+
     init {
         orientation = VERTICAL
         background = panelBackground(context, palette)
@@ -208,6 +214,26 @@ class TypingView(
         clipboardNow = now
         clipboardOpen = true
         build()
+    }
+
+    /**
+     * Opens or closes sticker search (docs/KEYBOARD.md, Sticker search). While open, the top row shows [line] (the
+     * search line; null when the results row holds it) in place of words, chips and the toolbar, and the letters lose
+     * their rounded top, since the results row sits above them.
+     */
+    fun showSearch(on: Boolean, line: View?) {
+        searching = on
+        searchLine = if (on) line else null
+        // A background brings its drawable's own padding with it: put the keys' padding back.
+        val (left, top, right, bottom) = listOf(paddingLeft, paddingTop, paddingRight, paddingBottom)
+        background = if (on) {
+            android.graphics.drawable.ColorDrawable(palette.panel)
+        } else {
+            panelBackground(context, palette)
+        }
+        setPadding(left, top, right, bottom)
+        if (on) closeClipboard()
+        renderTopRow()
     }
 
     /** Back to the keys (ABC, a new field, the sticker panel). */
@@ -373,6 +399,8 @@ class TypingView(
         }.also { addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
         passwordRow = passwordRowView().also { addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
         fillPasswordRow()
+        searchHolder = FrameLayout(context).apply { visibility = GONE }
+            .also { addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
     }
 
     /**
@@ -453,6 +481,18 @@ class TypingView(
     private fun renderTopRow() {
         val strip = strip ?: return
         strip.removeAllViews()
+        val holder = searchHolder
+        val line = searchLine
+        if (holder != null && line != null && searching) {
+            if (line.parent !== holder) holder.addView(detached(line), FrameLayout.LayoutParams(MATCH, MATCH))
+            holder.visibility = VISIBLE
+            strip.visibility = GONE
+            toolbarIcons?.visibility = INVISIBLE
+            passwordRow?.visibility = GONE
+            return
+        }
+        holder?.removeAllViews()
+        holder?.visibility = GONE
         val shown = clip
         val content = topRowContent(
             passwords = passwords != null,

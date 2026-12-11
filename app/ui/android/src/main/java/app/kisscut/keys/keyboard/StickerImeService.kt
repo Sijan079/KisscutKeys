@@ -70,6 +70,13 @@ class StickerImeService : InputMethodService() {
     private var model: KeyboardModel? = null
     private var panel: StickerPanelView? = null
     private var typing: TypingView? = null
+    private var search: StickerSearchView? = null
+
+    /** The letters' page when search opened, put back when it closes (search always types on the letters). */
+    private var pageBeforeSearch = TypingPage.LETTERS
+
+    /** The field search was opened in ([fieldOf]). */
+    private var searchField: List<Any?>? = null
     private var inserter: StickerInserter? = null
     private var password = false
 
@@ -253,7 +260,9 @@ class StickerImeService : InputMethodService() {
     private fun loadPairs(): WordPairs = WordPairs.parse(readWords("en_US_pairs.txt"))
 
     override fun onCreateInputView(): View {
-        // Called again after a configuration change (rotation, dark mode): start fresh.
+        // Called again after a configuration change (rotation, dark mode): start fresh. A search does not carry
+        // over; go back to the stickers, so the next keys are not typed into the app by surprise.
+        if (searching) show(KeyboardView.STICKERS)
         scope?.cancel()
         val scope = MainScope().also { this.scope = it }
         val container = (application as App).container
@@ -287,19 +296,41 @@ class StickerImeService : InputMethodService() {
             topRow = layoutOf(settings).topRow,
             clipboardButton = settings.clipboardHistory,
         )
+        // With no top row on the letters, the search line goes in the results row instead.
+        val search = StickerSearchView(
+            this,
+            palette,
+            container::thumbnailOf,
+            onSticker = ::send,
+            onClose = { show(KeyboardView.STICKERS) },
+            lineInside = !layoutOf(settings).topRow,
+        ).apply { visibility = View.GONE }
         this.panel = panel
         this.typing = typing
+        this.search = search
         typing.showPasswordChips(shownPasswordChips)
-        // The sticker panel sets the height; the letters fill the same space on top of it.
-        val root = PanelFrame(this).apply {
+        // The sticker panel sets the height; the letters fill the same space on top of it. While searching, the
+        // results row shows above them and the keyboard grows by its height.
+        val frame = PanelFrame(this).apply {
             addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(typing, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(search, android.widget.LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(frame, android.widget.LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         // Dark system buttons under a light panel, light ones under a dark panel.
         window?.window?.let {
             WindowCompat.getInsetsController(it, root).isAppearanceLightNavigationBars = !palette.dark
         }
-        scope.launch { model.state.collect { panel.render(it, password) } }
+        scope.launch {
+            model.state.collect {
+                panel.render(it, password)
+                search.collectionNames = it.collectionNames
+            }
+        }
+        scope.launch { model.search.collect(search::render) }
         show(view)
         return root
     }
@@ -311,6 +342,9 @@ class StickerImeService : InputMethodService() {
         val dark = KeyboardPalette.of(this, savedTheme()).dark
         val settings = savedSettings()
         val layout = layoutOf(settings)
+        // Some apps restart input on the same field after taking a sticker: search stays open through that.
+        // A restart can also mean another field (web pages, Compose), so the field has to look the same too.
+        if (!restarting || info == null || isPasswordField(info.inputType) || fieldOf(info) != searchField) endSearch()
         if (builtDark != null && (dark != builtDark || layout != builtLayout)) setInputView(onCreateInputView())
         typing?.closeClipboard()
         watchSwitches()
@@ -368,17 +402,24 @@ class StickerImeService : InputMethodService() {
     private fun dressViews(info: EditorInfo?) {
         val start = fieldStart(info?.inputType ?: 0, view)
         typing?.apply {
-            showPage(start.page)
-            setEnter(enterAction(info?.imeOptions ?: 0))
+            // A search that outlived a restart keeps its page and its Done key.
+            if (!searching) {
+                showPage(start.page)
+                setEnter(enterAction(info?.imeOptions ?: 0))
+            }
             setStickersAllowed(start.stickersAllowed)
         }
         show(start.view)
         updateAutoCaps()
     }
 
-    /** Shows letters or stickers. The hidden one stays laid out (INVISIBLE) so the height never jumps. */
+    /**
+     * Shows letters or stickers. The hidden one stays laid out (INVISIBLE) so the height never jumps (only search
+     * grows the keyboard, by its results row). The sticker panel ends a search.
+     */
     private fun show(target: KeyboardView) {
         if (target == KeyboardView.STICKERS) {
+            endSearch()
             finishWord()
             typing?.closeClipboard()
         }
@@ -388,13 +429,62 @@ class StickerImeService : InputMethodService() {
         if (target == KeyboardView.LETTERS) panel?.clearHint()
     }
 
+    private val searching: Boolean get() = typing?.searching == true
+
+    /**
+     * Opens sticker search (docs/KEYBOARD.md, Sticker search): the letters come back with the search line in their
+     * top row (or in the results row when there is none) and the results row above; the keys type into the search,
+     * never into the field. Enter is Done, which goes back to the sticker panel.
+     */
+    private fun startSearch() {
+        val model = model ?: return
+        val typing = typing ?: return
+        val search = search ?: return
+        if (password) return
+        show(KeyboardView.LETTERS)
+        finishWord()
+        pageBeforeSearch = typing.page
+        searchField = fieldOf(currentInputEditorInfo)
+        model.openSearch()
+        typing.showPage(TypingPage.LETTERS)
+        typing.showSearch(true, if (builtLayout?.topRow == true) search.line else null)
+        typing.setEnter(EnterAction.Action(EditorInfo.IME_ACTION_DONE))
+        typing.shift.autoCap(false)
+        typing.refreshShift()
+        search.visibility = View.VISIBLE
+    }
+
+    /** Closes sticker search, if open: the results row goes, and the letters type into the field again. */
+    private fun endSearch() {
+        if (!searching) return
+        model?.closeSearch()
+        search?.apply {
+            clearHint()
+            visibility = View.GONE
+        }
+        typing?.apply {
+            showSearch(false, null)
+            showPage(pageBeforeSearch)
+            setEnter(enterAction(currentInputEditorInfo?.imeOptions ?: 0))
+        }
+        updateAutoCaps()
+        // However it ends, the keyboard goes back to the stickers it was opened from, so the next keys are not
+        // typed into the app by surprise.
+        view = KeyboardView.STICKERS
+    }
+
+    /** What tells one field from another; never its text. */
+    private fun fieldOf(info: EditorInfo?) = info?.run {
+        listOf(packageName, fieldId, inputType, imeOptions, hintText?.toString())
+    }
+
     /**
      * Capital at the start of a sentence when the field asks for it. Reads only the cursor's caps mode,
      * never the text.
      */
     private fun updateAutoCaps() {
         val typing = typing ?: return
-        if (typing.page != TypingPage.LETTERS) return
+        if (typing.page != TypingPage.LETTERS || typing.searching) return
         val info = currentInputEditorInfo
         val wanted = info != null && info.inputType != 0 && !password &&
             (currentInputConnection?.getCursorCapsMode(info.inputType) ?: 0) != 0
@@ -404,6 +494,7 @@ class StickerImeService : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         inputViewShown = false
+        endSearch()
         finishWord()
         super.onFinishInputView(finishingInput)
         panel?.clearHint()
@@ -525,7 +616,16 @@ class StickerImeService : InputMethodService() {
                 InsertOutcome.BLOCKED -> R.string.kb_password
                 InsertOutcome.FAILED -> R.string.kb_hint_failed
             }
-            if (hint != null) panel?.showHint(getString(hint)) else panel?.clearHint()
+            // While searching, the hint shows over the results row (the panel is hidden).
+            val search = search?.takeIf { searching }
+            when {
+                hint == null -> {
+                    panel?.clearHint()
+                    search?.clearHint()
+                }
+                search != null -> search.showHint(getString(hint))
+                else -> panel?.showHint(getString(hint))
+            }
         }
     }
 
@@ -635,6 +735,12 @@ class StickerImeService : InputMethodService() {
         override fun onText(text: String) {
             keystrokes++
             swipeChoices = null
+            if (searching) {
+                model?.typeInSearch(text)
+                typing?.shift?.typed()
+                typing?.refreshShift()
+                return
+            }
             if (aids) {
                 val autocorrect = (application as App).container.keyboardSettings.value.autocorrect
                 apply(composer.type(text, autocorrect))
@@ -648,13 +754,17 @@ class StickerImeService : InputMethodService() {
         override fun onBackspace() {
             keystrokes++
             swipeChoices = null
+            if (searching) {
+                model?.backspaceInSearch()
+                return
+            }
             if (aids) apply(composer.backspace()) else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         }
 
         override fun trailWidthDp(): Float = (application as App).container.keyboardSettings.value.trail.dp
 
         override fun canSwipe(): Boolean =
-            aids && swiper != null && (application as App).container.keyboardSettings.value.swipe
+            !searching && aids && swiper != null && (application as App).container.keyboardSettings.value.swipe
 
         /**
          * Matches the swipe off the main thread; the best word goes in underlined (a space first where needed) and
@@ -684,6 +794,7 @@ class StickerImeService : InputMethodService() {
 
         /** Arrow key events, like a hardware keyboard: the field moves its own cursor; nothing is read. */
         override fun onMoveCursor(chars: Int) {
+            if (searching) return
             finishWord()
             cursorMovedElsewhere()
             val key = if (chars < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
@@ -691,6 +802,10 @@ class StickerImeService : InputMethodService() {
         }
 
         override fun onEnter() {
+            if (searching) {
+                show(KeyboardView.STICKERS)
+                return
+            }
             finishWord()
             cursorMovedElsewhere()
             val info = currentInputEditorInfo
@@ -812,6 +927,7 @@ class StickerImeService : InputMethodService() {
             currentInputConnection?.commitText(emoji, 1)
         }
         override fun onLetters() = show(KeyboardView.LETTERS)
+        override fun onSearch() = startSearch()
         override fun onSwitchKeyboard() = showPicker()
         override fun onBackspace() {
             cursorMovedElsewhere()
@@ -836,6 +952,9 @@ class StickerImeService : InputMethodService() {
 
         @VisibleForTesting
         internal val StickerImeService.typingForTest: TypingView? get() = typing
+
+        @VisibleForTesting
+        internal val StickerImeService.searchForTest: StickerSearchView? get() = search
 
         @VisibleForTesting
         internal val StickerImeService.spellerLoadedForTest: Boolean get() = speller != null && swiper != null

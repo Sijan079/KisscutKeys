@@ -44,17 +44,18 @@ interface TagDao {
 
     /**
      * Stickers with a visible tag that starts with [prefix] (whole tag or any word in it, so "up" finds "thumbs up"),
-     * or whose collection name contains it. Most used first. [prefix] must be lowercase with LIKE wildcards removed.
+     * or in one of [collectionIds] (the collections whose name matches; the caller picks them, because SQLite's LIKE
+     * ignores case for ASCII only). Most used first. [prefix] must be lowercase with LIKE wildcards removed.
      */
     @Query(
         """
         SELECT * FROM Sticker WHERE id IN (
           SELECT stickerId FROM StickerTag
           WHERE source != 'removed' AND (tag LIKE :prefix || '%' OR tag LIKE '% ' || :prefix || '%')
-        ) OR collectionId IN (SELECT id FROM StickerCollection WHERE name LIKE '%' || :prefix || '%')
+        ) OR collectionId IN (:collectionIds)
         ORDER BY useCount DESC, addedAt DESC, id DESC
         LIMIT :limit
         """,
     )
-    fun search(prefix: String, limit: Int): Flow<List<Sticker>>
+    fun search(prefix: String, collectionIds: List<Long>, limit: Int): Flow<List<Sticker>>
 }

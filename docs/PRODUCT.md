@@ -24,8 +24,7 @@ Stickers saved from the web end up scattered in galleries and downloads. Finding
 ## Non-goals for v1
 
 - No accounts, cloud sync, or backend.
-- No auto-tagging or ML. Planned after v1 basics in ROADMAP M8 (on-device labelling); a non-goal until then.
-- No search. Collections replace tags. Planned with tagging in ROADMAP M8; a non-goal until then.
+- No auto-tagging or ML. Planned after v1 basics in ROADMAP M8 (on-device labelling); a non-goal until then. Sticker search by tag and collection name comes with it (M8; in the keyboard first).
 - No sticker creation or editing.
 - No iOS. The shared module keeps the door open but nothing iOS is built.
 - No Wi-Fi or QR direct transfer, and no relay server. Both need the INTERNET permission or hosting; revisit after v1.

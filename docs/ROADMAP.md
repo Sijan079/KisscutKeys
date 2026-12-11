@@ -192,6 +192,7 @@ Changes two v1 non-goals (no ML, no search); confirm with the user before starti
 - [ ] Tags table and migration (with a test over old data); labels made on save and for the existing library in the background
 - [ ] Users can add, edit and remove tags
 - [ ] Search in the app and in the keyboard panel by tag and collection name
+  - 2026-12-11: keyboard search built (KEYBOARD, Sticker search) after three review rounds; app search not started. Open: device tests, screenshot, and the height in landscape (calculated at about the full screen on a phone).
 - [ ] Tags in `.stickerpack` (optional field; older packs still import)
 
 Done when: new and old stickers get tags on the emulator, search finds them in the app and the keyboard, and tests pass.

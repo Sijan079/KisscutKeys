@@ -225,4 +225,81 @@ class KeyboardModelTest {
         assertEquals(EmojiCategory.FOOD, m.s.emojiCategory)
         stop()
     }
+
+    @Test
+    fun searchIsClosedUntilOpenedAndShowsRecentsBeforeTyping() = runTest(dispatcher) {
+        backend.stickers.value = backend.stickers.value.map { if (it.id == 12L) it.copy(lastUsedAt = 5) else it }
+        val (m, stop) = model()
+        assertFalse(m.search.value.open)
+        m.typeInSearch("c")
+        advanceUntilIdle()
+        assertFalse(m.search.value.open, "typing while closed does nothing")
+
+        m.openSearch()
+        advanceUntilIdle()
+        assertTrue(m.search.value.open)
+        assertEquals("", m.search.value.query)
+        assertEquals(listOf(12L), m.search.value.stickers.map { it.id })
+        stop()
+    }
+
+    @Test
+    fun searchFindsByTagWordAndCollectionNameAndBackspaceEdits() = runTest(dispatcher) {
+        backend.tags.value = mapOf(10L to listOf("thumbs up"), 13L to listOf("cat"))
+        val (m, stop) = model()
+        m.openSearch()
+        "up".forEach { m.typeInSearch(it.toString()) }
+        advanceUntilIdle()
+        assertEquals("up", m.search.value.query)
+        assertEquals(listOf(10L), m.search.value.stickers.map { it.id })
+
+        m.backspaceInSearch()
+        m.backspaceInSearch()
+        "ca".forEach { m.typeInSearch(it.toString()) }
+        advanceUntilIdle()
+        // Tag "cat" on 13, and sticker 12 sits in the collection "Cats".
+        assertEquals(setOf(12L, 13L), m.search.value.stickers.map { it.id }.toSet())
+
+        m.typeInSearch("q")
+        advanceUntilIdle()
+        assertTrue(m.search.value.loaded)
+        assertTrue(m.search.value.stickers.isEmpty())
+        stop()
+    }
+
+    @Test
+    fun closingSearchForgetsTheQuery() = runTest(dispatcher) {
+        val (m, stop) = model()
+        m.openSearch()
+        m.typeInSearch("cats")
+        advanceUntilIdle()
+        m.closeSearch()
+        advanceUntilIdle()
+        assertEquals(KeyboardSearchState(), m.search.value)
+        m.openSearch()
+        advanceUntilIdle()
+        assertEquals("", m.search.value.query)
+        stop()
+    }
+
+    @Test
+    fun searchQueryIsCappedAndBackspaceTakesAWholeEmoji() = runTest(dispatcher) {
+        val (m, stop) = model()
+        m.openSearch()
+        repeat(50) { m.typeInSearch("a") }
+        advanceUntilIdle()
+        assertEquals(40, m.search.value.query.length)
+
+        m.closeSearch()
+        m.openSearch()
+        m.typeInSearch("a\uD83D\uDE00")
+        m.backspaceInSearch()
+        advanceUntilIdle()
+        assertEquals("a", m.search.value.query)
+        m.backspaceInSearch()
+        m.backspaceInSearch()
+        advanceUntilIdle()
+        assertEquals("", m.search.value.query)
+        stop()
+    }
 }

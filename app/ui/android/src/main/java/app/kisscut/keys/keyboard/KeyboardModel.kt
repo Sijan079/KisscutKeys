@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 /** Everything the sticker panel shows. One immutable state, like the app's screens. */
@@ -44,6 +45,16 @@ data class KeyboardUiState(
     val collectionNames: Map<Long, String> = emptyMap(),
     /** Category shown on the Emoji tab. */
     val emojiCategory: EmojiCategory = EmojiCategory.SMILEYS,
+)
+
+/** Sticker search in the keyboard (docs/KEYBOARD.md, Sticker search): closed, or open with what was typed. */
+data class KeyboardSearchState(
+    val open: Boolean = false,
+    val query: String = "",
+    /** Recents while [query] is blank, else the matches. */
+    val stickers: List<Sticker> = emptyList(),
+    /** Results for the current [query] have arrived (so an empty list means no matches). */
+    val loaded: Boolean = false,
 )
 
 private data class Choice(
@@ -117,6 +128,53 @@ class KeyboardModel(private val backend: LibraryBackend, scope: CoroutineScope) 
         }
         .stateIn(scope, SharingStarted.Eagerly, KeyboardUiState())
 
+    /** Null while search is closed; else what was typed. */
+    private val query = MutableStateFlow<String?>(null)
+    private var lastResults: List<Sticker> = emptyList()
+
+    /** The last query had no matches: "No stickers" stays up while the next one loads, instead of blinking. */
+    private var lastNoMatch = false
+
+    val search: StateFlow<KeyboardSearchState> = query
+        .flatMapLatest { q ->
+            if (q == null) return@flatMapLatest flowOf(KeyboardSearchState())
+            // Until the new results arrive, the last ones stay up, so the row does not blink at each key.
+            (if (q.isBlank()) backend.observeRecents() else backend.search(q))
+                .map { found ->
+                    lastResults = found
+                    lastNoMatch = found.isEmpty() && q.isNotBlank()
+                    KeyboardSearchState(open = true, query = q, stickers = found, loaded = true)
+                }
+                .onStart {
+                    emit(KeyboardSearchState(open = true, query = q, stickers = lastResults, loaded = lastNoMatch))
+                }
+        }
+        .stateIn(scope, SharingStarted.Eagerly, KeyboardSearchState())
+
+    fun openSearch() {
+        lastResults = emptyList()
+        lastNoMatch = false
+        query.value = ""
+    }
+
+    fun closeSearch() {
+        query.value = null
+    }
+
+    /** Adds [text] to the search; at most [MAX_QUERY] characters. Nothing happens while search is closed. */
+    fun typeInSearch(text: String) {
+        val q = query.value ?: return
+        query.value = (q + text).take(MAX_QUERY)
+    }
+
+    /** Deletes the last character typed (a whole emoji or surrogate pair at once). */
+    fun backspaceInSearch() {
+        val q = query.value ?: return
+        if (q.isEmpty()) return
+        val cut = if (q.length >= 2 && q[q.length - 1].isLowSurrogate() && q[q.length - 2].isHighSurrogate()) 2 else 1
+        query.value = q.dropLast(cut)
+    }
+
     fun selectTab(tab: KeyboardTab) {
         choice.value = choice.value.copy(tab = tab, chip = null, open = null)
     }
@@ -156,4 +214,8 @@ class KeyboardModel(private val backend: LibraryBackend, scope: CoroutineScope) 
     /** Collection tabs match by id, so a rename keeps the selection. */
     private fun KeyboardTab.sameAs(other: KeyboardTab) =
         if (this is KeyboardTab.Collection && other is KeyboardTab.Collection) id == other.id else this == other
+
+    private companion object {
+        const val MAX_QUERY = 40
+    }
 }

@@ -94,6 +94,22 @@ class TagRepositoryTest {
     }
 
     @Test
+    fun searchFindsCollectionNamesWithAccentedCapitals() = runTest {
+        val summer = collections.create("\u00c9t\u00e9", null)
+        val a = sticker("a", summer.id)
+
+        assertEquals(listOf(a.id), tags.search("\u00e9t\u00e9").first().map { it.id })
+    }
+
+    @Test
+    fun searchFindsCollectionNamesWithWildcardCharacters() = runTest {
+        val folder = collections.create("my_cats", null)
+        val a = sticker("a", folder.id)
+
+        assertEquals(listOf(a.id), tags.search("my_cats").first().map { it.id })
+    }
+
+    @Test
     fun searchSkipsRemovedTags() = runTest {
         val s = sticker("a")
         tags.applyAutoTags(s.id, listOf(TagScore("cat", 0.5f)), 1)

@@ -69,7 +69,7 @@ Index on `tag`. Re-tagging (a new model version) replaces only `auto` rows: user
 ### TagDao (since v2)
 - `observeUntagged(version, limit)`: stickers whose `taggedBy` is null or older than `version`, newest first (the `AutoTagger` queue)
 - `observeTags(stickerId)`: visible tags, user tags first
-- `search(prefix, limit)`: stickers with a visible tag starting with `prefix` (whole tag or any word in it) or a collection name containing it, most used first
+- `search(prefix, collectionIds, limit)`: stickers with a visible tag starting with `prefix` (whole tag or any word in it) or in one of `collectionIds`, most used first (`TagRepository.search` picks the collections whose name contains the query, in Kotlin, since SQLite's LIKE ignores case for ASCII only)
 - `insertIgnore`, `upsert`, `deleteAutoTags`, `delete`, `setTaggedBy`
 
 ## Nesting

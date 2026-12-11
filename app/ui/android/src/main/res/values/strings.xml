@@ -189,6 +189,10 @@
     <!-- A copy's age in the clipboard panel, in whole minutes: "1m", "18m". -->
     <string name="kb_clip_age">%1$dm</string>
     <string name="kb_backspace">Backspace</string>
+    <!-- Sticker search (docs/KEYBOARD.md, Sticker search). -->
+    <string name="kb_search_open">Search stickers</string>
+    <string name="kb_search_close">Close search</string>
+    <string name="kb_search_empty">No stickers</string>
     <string name="kb_empty_library_title">No stickers yet</string>
     <string name="kb_empty_library_body">Share an image to the Stickers app to save it, then send it from here.</string>
     <string name="kb_open_app">Open Stickers</string>

@@ -18,6 +18,7 @@ import app.kisscut.keys.shared.core.FileArea
 import app.kisscut.keys.shared.core.ImportResult
 import app.kisscut.keys.shared.core.StickerImporter
 import app.kisscut.keys.shared.core.StickerRepository
+import app.kisscut.keys.shared.core.tags.TagRepository
 import app.kisscut.keys.shared.core.pack.PackExporter
 import app.kisscut.keys.shared.core.pack.PackImporter
 import app.kisscut.keys.shared.db.Sticker
@@ -40,7 +41,8 @@ class TestLibrary : AutoCloseable {
     val collections = CollectionRepository(db, files, clock)
     val stickers = StickerRepository(db, files, clock)
     private val importer = StickerImporter(stickers, files, AndroidThumbnailer(), AndroidStillConverter())
-    val backend = AppLibraryBackend(stickers, collections)
+    val tags = TagRepository(db)
+    val backend = AppLibraryBackend(stickers, collections, tags)
     var addTaps = 0
         private set
 

@@ -111,8 +111,8 @@ class MigrationTest {
             // Both old stickers are waiting for the tagger, and nobody has tags yet.
             assertEquals(listOf(8L, 7L), db.tagDao().observeUntagged(version = 1, limit = 10).first().map { it.id })
             assertEquals(emptyList(), db.tagDao().allTagsOf(7))
-            // Collection names are searchable straight away.
-            assertEquals(listOf(7L), db.tagDao().search("cat", 10).first().map { it.id })
+            // Stickers in a matching collection are found straight away, tagged or not.
+            assertEquals(listOf(7L), db.tagDao().search("cat", listOf(1L), 10).first().map { it.id })
         } finally {
             db.close()
         }

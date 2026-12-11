@@ -28,8 +28,8 @@ import java.io.File
 import kotlin.math.max
 
 /**
- * The sticker panel (docs/KEYBOARD.md, Keyboard board): tabs, subcollection chips, a sticker grid, and a
- * bottom row with the ABC key, the All/Static/GIF switch and Backspace. Plain Views, built in code so it
+ * The sticker panel (docs/KEYBOARD.md, Keyboard board): a search button and the tabs, subcollection chips, a sticker
+ * grid, and a bottom row with the ABC key, the All/Static/GIF switch and Backspace. Plain Views, built in code so it
  * can read the theme tokens. Visuals follow the board; every touch area is at least 48dp.
  */
 @SuppressLint("ViewConstructor")
@@ -58,6 +58,9 @@ class StickerPanelView(
         fun onSwitchKeyboard()
         fun onBackspace()
         fun onOpenApp()
+
+        /** The search button at the start of the tab row (docs/KEYBOARD.md, Sticker search). */
+        fun onSearch()
     }
 
     private val tabRow = LinearLayout(context).apply { orientation = HORIZONTAL }
@@ -251,7 +254,14 @@ class StickerPanelView(
 
     private fun buildTabs(tabs: List<KeyboardTab>, selected: KeyboardTab) {
         tabRow.removeAllViews()
-        tabs.forEachIndexed { i, tab ->
+        val search = iconTab(R.drawable.ic_kb_search, R.string.kb_search_open, on = false).apply {
+            tag = KeyboardTags.SEARCH
+            imageTintList = ColorStateList.valueOf(palette.text)
+            setBackgroundKeepPadding(pill(palette.raised, visualHeight = 40), dp(12))
+            setOnClickListener { actions.onSearch() }
+        }
+        tabRow.addView(search, lp(WRAP, dp(48)))
+        tabs.forEach { tab ->
             val on = tab == selected
             val view = when (tab) {
                 KeyboardTab.Emoji -> iconTab(R.drawable.ic_kb_emoji, R.string.kb_tab_emoji, on)
@@ -269,7 +279,7 @@ class StickerPanelView(
             }
             view.isSelected = on
             view.setOnClickListener { actions.onTab(tab) }
-            tabRow.addView(view, lp(WRAP, dp(48)).apply { if (i > 0) marginStart = dp(6) })
+            tabRow.addView(view, lp(WRAP, dp(48)).apply { marginStart = dp(6) })
             if (on) tabRow.post { view.requestRectangleOnScreen(android.graphics.Rect(0, 0, view.width, view.height)) }
         }
     }

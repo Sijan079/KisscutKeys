@@ -31,6 +31,7 @@ import app.kisscut.keys.keyboard.StickerImeService.Companion.spellerKnowsForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.typingForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.viewForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.rebuildForTest
+import app.kisscut.keys.keyboard.StickerImeService.Companion.searchForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.spellerLoadedForTest
 import app.kisscut.keys.shared.core.ByteSource
 import app.kisscut.keys.shared.core.ImportResult
@@ -122,6 +123,84 @@ class KeyboardTest {
         val used = waitFor { runBlocking { container.stickers.observeRecents().first() }.firstOrNull() }
         assertEquals(reactions.id, used.id)
         assertEquals(1, used.useCount)
+    }
+
+    @Test
+    fun searchTypesIntoTheSearchFindsByTagAndSends() = runBlocking {
+        container.tags.addUserTag(reactions.id, "happy")
+        focusStickers { it.anyImage }
+        val panelHeight = onMain { panel().height }
+        click(KeyboardTags.SEARCH)
+        val search = waitFor { onMain { service().searchForTest?.takeIf { it.isShown } } }
+        // The letters are back, and the keyboard grew by the results row.
+        assertEquals(KeyboardView.LETTERS, onMain { service().viewForTest })
+        assertTrue(onMain { service().typingForTest!!.height + search.height } > panelHeight)
+
+        type(listOf("h", "a", "p").map(::keyTag))
+        waitFor { onMain { searchIds().takeIf { it == listOf(reactions.id) } } }
+        assertEquals("", scenarioText { it.anyImage }, "search letters must not reach the field")
+
+        // An app restarting input on the same field (some do after taking a sticker) keeps the search.
+        scenario.onActivity { it.getSystemService(InputMethodManager::class.java).restartInput(it.anyImage) }
+        instrumentation.waitForIdleSync()
+        Thread.sleep(500)
+        assertTrue(onMain { search.isShown })
+        assertEquals(listOf(reactions.id), onMain { searchIds() })
+
+        // A collection name matches too, and Backspace edits the search.
+        type(List(3) { KeyboardTags.KEY_BACKSPACE } + listOf("w", "o", "r").map(::keyTag))
+        waitFor { onMain { searchIds().takeIf { it.toSet() == setOf(webp.id, gif.id) } } }
+
+        type(listOf(keyTag("x")))
+        waitFor { onMain { search.findViewWithTag<View>(KeyboardTags.SEARCH_EMPTY)?.takeIf { it.isShown } } }
+
+        type(List(4) { KeyboardTags.KEY_BACKSPACE } + keyTag("h"))
+        waitFor { onMain { searchIds().takeIf { it == listOf(reactions.id) } } }
+        onMain { search.findViewWithTag<View>(KeyboardTags.sticker(reactions.id)).performClick() }
+        val got = waitFor { ImeTestActivity.received.firstOrNull() }
+        assertEquals(ImeTestActivity.FIELD_ANY, got.field)
+        assertTrue(onMain { search.isShown }, "search stays open after sending")
+
+        // Back closes search: the sticker panel returns and the keyboard shrinks again.
+        onMain { search.line.findViewWithTag<View>(KeyboardTags.SEARCH_CLOSE).performClick() }
+        waitFor { onMain { panel().takeIf { it.isShown && !search.isShown } } }
+        assertEquals(KeyboardView.STICKERS, onMain { service().viewForTest })
+        assertEquals("", scenarioText { it.anyImage })
+    }
+
+    @Test
+    fun searchShowsTheCopyHintOverItsResultsWithNoTopRow() {
+        keyboardSettings.settings.value = KeyboardSettings(suggestions = false)
+        waitFor { container.keyboardSettings.value.takeIf { !it.suggestions } }
+        focusStickers { it.plain }
+        click(KeyboardTags.SEARCH)
+        val search = waitFor { onMain { service().searchForTest?.takeIf { it.isShown } } }
+        // No top row on the letters: the search line sits in the results view.
+        assertTrue(onMain { search.line.parent === search && search.line.isShown })
+
+        type("work".map { keyTag(it.toString()) })
+        waitFor { onMain { searchIds().takeIf { it.toSet() == setOf(webp.id, gif.id) } } }
+        onMain { search.findViewWithTag<View>(KeyboardTags.sticker(webp.id)).performClick() }
+        waitFor { service().lastOutcome?.takeIf { it == InsertOutcome.COPIED } }
+        assertEquals(app.getString(R.string.kb_hint_copied), onMain { search.hintText?.toString() })
+    }
+
+    @Test
+    fun closingSearchPutsBackThePageTheLettersWereOn() {
+        focus { it.anyImage }
+        fun padding() = onMain {
+            service().typingForTest!!.run { listOf(paddingLeft, paddingTop, paddingRight, paddingBottom) }
+        }
+        val before = padding()
+        type(listOf(KeyboardTags.page(TypingPage.SYMBOLS.name), KeyboardTags.STICKERS))
+        click(KeyboardTags.SEARCH)
+        val search = waitFor { onMain { service().searchForTest?.takeIf { it.isShown } } }
+        assertEquals(TypingPage.LETTERS, onMain { service().typingForTest!!.page })
+
+        onMain { search.line.findViewWithTag<View>(KeyboardTags.SEARCH_CLOSE).performClick() }
+        click(KeyboardTags.LETTERS)
+        assertEquals(TypingPage.SYMBOLS, onMain { service().typingForTest!!.page })
+        assertEquals(before, padding())
     }
 
     @Test
@@ -953,6 +1032,12 @@ class KeyboardTest {
     }
 
     private fun tapSticker(sticker: Sticker) = click(KeyboardTags.sticker(sticker.id))
+
+    /** The search results row, in order. Main thread. */
+    private fun searchIds(): List<Long> {
+        val row = service().searchForTest!!.findViewWithTag<RecyclerView>(KeyboardTags.SEARCH_RESULTS)
+        return (row.adapter as StickerAdapter).currentList.map { it.id }
+    }
 
     private fun gridIds(): Set<Long> = onMain {
         val grid = panel().findViewWithTag<RecyclerView>(KeyboardTags.GRID)
