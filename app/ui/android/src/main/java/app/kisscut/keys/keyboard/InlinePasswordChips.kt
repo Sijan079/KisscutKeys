@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -137,7 +138,8 @@ internal class InlinePasswordChips(
     /**
      * The approved look (design: "Passwords" page): a pill on the key color with a 1 px line border, the manager's
      * icon tinted muted (a manager can keep a colored icon untinted with `Icon.setTintBlendMode(BlendMode.DST)`), the
-     * login name bold in the text color, the username muted. Android draws it in another process, so the font is the
+     * username muted. The title (the login or site name) is made invisible: it crowded the username out of the chip.
+     * Android draws it in another process, so the font is the
      * system sans-serif (Figtree isn't there) and the pill is a picture at the chip size: the style has no corner
      * radius or border. Account chips and icon-only pinned chips are drawn at exactly their picture's size; a pinned
      * chip with text, or an unpinned icon-only one, would show its picture stretched.
@@ -163,9 +165,8 @@ internal class InlinePasswordChips(
             )
             .setTitleStyle(
                 TextViewStyle.Builder()
-                    .setTextColor(palette.text)
-                    .setTextSize(TITLE_SP)
-                    .setTypeface(SANS, Typeface.BOLD)
+                    .setTextColor(Color.TRANSPARENT)
+                    .setTextSize(HIDDEN_TITLE_SP)
                     .build(),
             )
             .setSubtitleStyle(
@@ -173,7 +174,7 @@ internal class InlinePasswordChips(
                     .setTextColor(palette.muted)
                     .setTextSize(SUBTITLE_SP)
                     .setTypeface(SANS, Typeface.NORMAL)
-                    .setPadding(dp(6), 0, 0, 0)
+                    .setPadding(0, 0, 0, 0)
                     .build(),
             )
             .setSingleIconChipStyle(ViewStyle.Builder().setBackground(pinned).setPadding(0, 0, 0, 0).build())
@@ -221,7 +222,7 @@ internal class InlinePasswordChips(
 
     private companion object {
         const val ICON_DP = 18
-        const val TITLE_SP = 14f
+        const val HIDDEN_TITLE_SP = 0.1f
         const val SUBTITLE_SP = 13f
         const val SANS = "sans-serif"
     }
