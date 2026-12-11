@@ -1,5 +1,6 @@
 package app.kisscut.keys.settings
 
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -217,6 +218,32 @@ class SettingsUiTest {
         assertEquals(KeyboardSettings(clipboardHistory = true), keyboard)
         rule.onNodeWithTag(SettingsTags.CLIPBOARD_HISTORY).performSemanticsAction(SemanticsActions.OnClick)
             .assertIsOff()
+        assertEquals(KeyboardSettings(), keyboard)
+    }
+
+    /** On Android 11+ the switch starts on and turns the setting off and on; below, inline chips don't exist. */
+    @Test
+    fun passwordSuggestionsSwitchShowsFromAndroid11AndTurnsTheSettingOffAndOn() {
+        var keyboard by mutableStateOf(KeyboardSettings())
+        rule.setContent {
+            StickersTheme {
+                SettingsScreen(
+                    SettingsUiState(keyboard = keyboard),
+                    SettingsActions(onKeyboard = { keyboard = it }),
+                    onNavigate = {},
+                )
+            }
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            rule.onNodeWithTag(SettingsTags.PASSWORD_SUGGESTIONS).assertDoesNotExist()
+            return
+        }
+        rule.onNodeWithText("Password suggestions").performScrollTo().assertExists()
+        rule.onNodeWithTag(SettingsTags.PASSWORD_SUGGESTIONS).performScrollTo().assertIsOn()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsOff()
+        assertEquals(KeyboardSettings(passwordSuggestions = false), keyboard)
+        rule.onNodeWithTag(SettingsTags.PASSWORD_SUGGESTIONS).performSemanticsAction(SemanticsActions.OnClick)
+            .assertIsOn()
         assertEquals(KeyboardSettings(), keyboard)
     }
 

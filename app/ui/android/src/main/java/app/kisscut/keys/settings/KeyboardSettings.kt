@@ -64,6 +64,12 @@ data class KeyboardSettings(
      * default; off means the keyboard never reads the clipboard and forgets every copy it held.
      */
     val clipboardHistory: Boolean = false,
+
+    /**
+     * The password manager's chips in the top row of login fields (docs/KEYBOARD.md, Password suggestions), Android
+     * 11+. Off: the keyboard asks for none and the manager shows its own popup; on again, from the next field.
+     */
+    val passwordSuggestions: Boolean = true,
 ) {
     /** Autocorrect on forces suggestions on, whatever their own switch says (user's call, 2026-11-25). */
     val showsSuggestions: Boolean get() = autocorrect || suggestions
@@ -92,6 +98,7 @@ class DataStoreKeyboardSettingsStore(context: Context) : KeyboardSettingsStore {
             swipe = it[SWIPE] ?: defaults.swipe,
             trail = TrailThickness.of(it[TRAIL]),
             clipboardHistory = it[CLIPBOARD_HISTORY] ?: defaults.clipboardHistory,
+            passwordSuggestions = it[PASSWORD_SUGGESTIONS] ?: defaults.passwordSuggestions,
         )
     }
 
@@ -108,6 +115,7 @@ class DataStoreKeyboardSettingsStore(context: Context) : KeyboardSettingsStore {
             it[SWIPE] = settings.swipe
             it[TRAIL] = settings.trail.key
             it[CLIPBOARD_HISTORY] = settings.clipboardHistory
+            it[PASSWORD_SUGGESTIONS] = settings.passwordSuggestions
         }
     }
 
@@ -123,5 +131,6 @@ class DataStoreKeyboardSettingsStore(context: Context) : KeyboardSettingsStore {
         val SWIPE = booleanPreferencesKey("kb_swipe")
         val TRAIL = stringPreferencesKey("kb_swipe_trail")
         val CLIPBOARD_HISTORY = booleanPreferencesKey("kb_clipboard_history")
+        val PASSWORD_SUGGESTIONS = booleanPreferencesKey("kb_password_suggestions")
     }
 }

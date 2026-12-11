@@ -1,5 +1,6 @@
 package app.kisscut.keys.settings
 
+import android.os.Build
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,6 +78,7 @@ object SettingsTags {
     const val CLEAR_LEARNED_CONFIRM = "settings:kb-clear-learned:confirm"
     const val SWIPE = "settings:kb-swipe"
     const val CLIPBOARD_HISTORY = "settings:kb-clipboard-history"
+    const val PASSWORD_SUGGESTIONS = "settings:kb-password-suggestions"
     fun trail(thickness: TrailThickness) = "settings:kb-trail:" + thickness.key
     const val LICENSES = "settings:licenses"
     fun height(height: KeyboardHeight) = "settings:kb-height:" + height.key
@@ -325,6 +327,17 @@ private fun KeyboardGroup(
         HorizontalDivider(color = StickersTheme.colors.line)
         SwitchRow(R.string.settings_kb_clipboard_history, settings.clipboardHistory, SettingsTags.CLIPBOARD_HISTORY) {
             onChange(settings.copy(clipboardHistory = it))
+        }
+        // Inline suggestions exist only on Android 11+; below, the password manager shows its own popup.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HorizontalDivider(color = StickersTheme.colors.line)
+            SwitchRow(
+                R.string.settings_kb_password_suggestions,
+                settings.passwordSuggestions,
+                SettingsTags.PASSWORD_SUGGESTIONS,
+            ) {
+                onChange(settings.copy(passwordSuggestions = it))
+            }
         }
         HorizontalDivider(color = StickersTheme.colors.line)
         Column(

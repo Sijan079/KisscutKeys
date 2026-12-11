@@ -124,6 +124,29 @@ class PasswordChipsTest {
         assertEquals(FakeAutofillService.ACCOUNTS.size, count)
     }
 
+    /**
+     * Password suggestions off clears the chips at once and asks for none in the next field, so the toolbar stays.
+     * The chips are seen first, so the fake service is known to answer. Only this test's in-memory settings change.
+     */
+    @Test
+    fun withPasswordSuggestionsOffNoChipsShow() {
+        focus { it.username }
+        waitFor(timeoutMs = 20_000) { onMain { service().passwordChipCountForTest.takeIf { it > 0 } } }
+
+        keyboardSettings.settings.value = KeyboardSettings(toolbar = true, passwordSuggestions = false)
+        waitFor { onMain { service().passwordChipCountForTest.takeIf { it == 0 } } }
+        waitFor { onMain { shownInTyping(KeyboardTags.TOOLBAR) } }
+        assertEquals(null, onMain { shownInTyping(KeyboardTags.PASSWORD_ROW) })
+
+        // A new login field with the setting off: given time to answer, still no chips.
+        focus { it.notes }
+        focus { it.username }
+        Thread.sleep(NO_CHIPS_WAIT_MS)
+        assertEquals(0, onMain { service().passwordChipCountForTest })
+        assertEquals(null, onMain { shownInTyping(KeyboardTags.PASSWORD_ROW) })
+        waitFor { onMain { shownInTyping(KeyboardTags.TOOLBAR) } }
+    }
+
     // ---------------------------------------------------------------------------------------------
 
     /** Focuses a field and waits for the letters to show (asking again while the window settles). */
@@ -180,6 +203,9 @@ class PasswordChipsTest {
     companion object {
         private const val IME_ID = "app.kisscut.keys/.keyboard.StickerImeService"
         private const val FAKE_SERVICE = "app.kisscut.keys/.debug.FakeAutofillService"
+
+        /** How long a field with Password suggestions off gets to show chips it shouldn't (they come in ~0.2 s). */
+        private const val NO_CHIPS_WAIT_MS = 3_000L
         private var previousIme = ""
 
         /** The phone's own autofill service before the class ran ("null" or empty: none was set). */

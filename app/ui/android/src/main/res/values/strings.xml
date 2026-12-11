@@ -220,6 +220,7 @@
     <string name="settings_kb_number_row">Number row</string>
     <string name="settings_kb_toolbar">Toolbar</string>
     <string name="settings_kb_clipboard_history">Clipboard history</string>
+    <string name="settings_kb_password_suggestions">Password suggestions</string>
     <string name="settings_kb_autocorrect">Autocorrect</string>
     <string name="settings_kb_suggestions">Suggestions</string>
     <string name="settings_kb_learn">Learn new words</string>

@@ -92,6 +92,23 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun passwordSuggestionsStartOnAndTheSwitchIsSaved() = runTest(dispatcher) {
+        val keyboard = FakeKeyboard()
+        val vm = SettingsViewModel(FakeThemes(), keyboard, MutableStateFlow(0)) { 0 }
+        advanceUntilIdle()
+        assertTrue(vm.state.value.keyboard.passwordSuggestions, "on by default")
+
+        vm.setKeyboard(vm.state.value.keyboard.copy(passwordSuggestions = false))
+        advanceUntilIdle()
+        assertFalse(keyboard.settings.value.passwordSuggestions)
+        assertFalse(vm.state.value.keyboard.passwordSuggestions)
+
+        vm.setKeyboard(vm.state.value.keyboard.copy(passwordSuggestions = true))
+        advanceUntilIdle()
+        assertEquals(KeyboardSettings(), keyboard.settings.value)
+    }
+
+    @Test
     fun clearingLearnedWordsAsksFirstThenForgetsThem() = runTest(dispatcher) {
         val learned = MutableStateFlow(7)
         var cleared = 0

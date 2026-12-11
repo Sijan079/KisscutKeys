@@ -137,9 +137,9 @@ class StickerImeService : InputMethodService() {
     /** Listening to the clipboard: only while Clipboard history is on. */
     private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
-    /** The settings whose Clipboard history switch [clipSettingJob] follows (keyboard tests swap the container). */
+    /** The settings whose privacy switches [switchesJob] follows (keyboard tests swap the container). */
     private var watchedSettings: KeyboardSettingsStore? = null
-    private var clipSettingJob: Job? = null
+    private var switchesJob: Job? = null
 
     /** The cursor as the field last reported it (positions only), to check whether the field is empty. */
     private var selStart = -1
@@ -180,26 +180,32 @@ class StickerImeService : InputMethodService() {
                 watchLearnedWords()
             }
         }
-        watchClipboardSetting()
+        watchSwitches()
     }
 
     /**
-     * Follows the Clipboard history switch of the current container's settings, so turning it off forgets every copy
-     * at once and turning it on listens from the next copy, without waiting for a field. While the keyboard shows,
-     * the views are rebuilt too, so the Clipboard button (and the top row, when nothing else needs it) comes and goes
-     * at once; hidden, the next field start rebuilds them. Only a change of that one switch does anything; the saved
-     * settings flow, not the in-memory copy, so a default never flips it on start. Main thread.
+     * Follows the Clipboard history and Password suggestions switches of the current container's settings, so they
+     * apply without waiting for a field. Clipboard history off forgets every copy at once and on listens from the next
+     * copy; while the keyboard shows, the views are rebuilt too, so the Clipboard button (and the top row, when
+     * nothing else needs it) comes and goes at once; hidden, the next field start rebuilds them. Password suggestions
+     * off clears the chips at once; on, they come with the next field (Android asks only when a field starts). A change
+     * of either switch re-applies both; the saved settings flow, not the in-memory copy, so a default never
+     * flips one on start. Main thread.
      */
-    private fun watchClipboardSetting() {
+    private fun watchSwitches() {
         val store = (application as App).container.keyboardSettingsStore
         if (store === watchedSettings) return
         watchedSettings = store
-        clipSettingJob?.cancel()
-        clipSettingJob = loader?.launch {
-            store.settings.distinctUntilChangedBy { it.clipboardHistory }.collect { settings ->
-                listenToClipboard(settings.clipboardHistory)
-                if (inputViewShown && builtLayout != null && layoutOf(settings) != builtLayout) rebuildInField()
-            }
+        switchesJob?.cancel()
+        switchesJob = loader?.launch {
+            store.settings.distinctUntilChangedBy { it.clipboardHistory to it.passwordSuggestions }
+                .collect { settings ->
+                    listenToClipboard(settings.clipboardHistory)
+                    if (!settings.passwordSuggestions && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        passwordChips?.fieldEnded()
+                    }
+                    if (inputViewShown && builtLayout != null && layoutOf(settings) != builtLayout) rebuildInField()
+                }
         }
     }
 
@@ -307,7 +313,7 @@ class StickerImeService : InputMethodService() {
         val layout = layoutOf(settings)
         if (builtDark != null && (dark != builtDark || layout != builtLayout)) setInputView(onCreateInputView())
         typing?.closeClipboard()
-        watchClipboardSetting()
+        watchSwitches()
         listenToClipboard(settings.clipboardHistory)
         info?.let(FieldTypesLog::log)
         password = info != null && isPasswordField(info.inputType)
@@ -420,12 +426,13 @@ class StickerImeService : InputMethodService() {
     /**
      * Android 11+ asks how the password manager's chips should look for this field (docs/KEYBOARD.md, Password
      * suggestions). Asked in every field, the sticker panel open or not (the chips show when the letters do). No
-     * request (null) when the keyboard has no top row (Toolbar, Suggestions and Clipboard history all off) or the
-     * manager can't take the style: Android then shows the manager's own popup instead.
+     * request (null) when Password suggestions is off, the keyboard has no top row (Toolbar, Suggestions and
+     * Clipboard history all off) or the manager can't take the style: Android then shows the manager's own popup.
      */
     @RequiresApi(Build.VERSION_CODES.R)
     override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
-        if (!layoutOf(savedSettings()).topRow) return null
+        val settings = savedSettings()
+        if (!settings.passwordSuggestions || !layoutOf(settings).topRow) return null
         return passwordChips?.request(uiExtras, KeyboardPalette.of(this, savedTheme()))
     }
 
@@ -526,7 +533,7 @@ class StickerImeService : InputMethodService() {
 
     /**
      * Starts or stops listening to the clipboard as Clipboard history says, at each field start and as soon as the
-     * switch changes ([watchClipboardSetting]). Off: no listener, no reads, every copy held is forgotten, the chip
+     * switch changes ([watchSwitches]). Off: no listener, no reads, every copy held is forgotten, the chip
      * goes and the clipboard panel closes.
      */
     private fun listenToClipboard(on: Boolean) {
