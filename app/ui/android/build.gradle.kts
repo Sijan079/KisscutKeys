@@ -43,6 +43,7 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.autofill)
+    implementation(libs.litert)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)

@@ -66,6 +66,7 @@ Start with manual DI: a small `AppContainer` built in `Application.onCreate`, al
 | Keyboard | AndroidX Core (commit content, FileProvider), RecyclerView, AndroidX Autofill (inline suggestion chip style, M7.5; approved by the user 2026-12-11) |
 | Async | kotlinx.coroutines |
 | Serialization | kotlinx.serialization (manifest JSON) |
+| Sticker tagging (M8) | LiteRT, standalone (`com.google.ai.edge.litert:litert`, Interpreter API; not the Play services runtime, which sends usage data). Approved by the user 2026-12-11. Checked: no INTERNET permission, no network or analytics code; about 4.3 MB native code per phone (arm64) |
 | Tests | kotlin.test, JUnit4, Turbine (Flow), AndroidX Test, Compose UI test |
 
 Anything else: ask first.

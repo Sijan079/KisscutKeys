@@ -19,6 +19,7 @@ junit = "4.13.2"
 turbine = "1.2.1"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
+litert = "1.4.2"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -36,6 +37,7 @@ androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx"
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-autofill = { module = "androidx.autofill:autofill", version.ref = "autofill" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }

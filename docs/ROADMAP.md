@@ -188,7 +188,7 @@ Done when: on the user's phone a login field shows one chip per saved account fr
 
 ## M8: Sticker auto-tagging and quick search
 Changes two v1 non-goals (no ML, no search); confirm with the user before starting.
-- [ ] Choose the on-device image labelling library with the user (rule 7); works without the INTERNET permission
+- [x] Choose the on-device image labelling library with the user (rule 7); works without the INTERNET permission
 - [ ] Tags table and migration (with a test over old data); labels made on save and for the existing library in the background
 - [ ] Users can add, edit and remove tags
 - [ ] Search in the app and in the keyboard panel by tag and collection name
@@ -294,3 +294,4 @@ Add one line per surprise or decision: date, milestone, what happened.
 - 2026-11-28, M7.2 steps 2-3: Written in a cloud session without Gradle (dl.google.com blocked): the `words` package and its tests were compiled and run with the standalone Kotlin compiler from Maven Central (80/80), but the Android modules (keyboard service, timing test) were not compiled. The roadmap's example "hello wlrdld" already became "world" without context, so the tests use close calls the table does settle.
 - 2026-12-08, M7.2 step 3 audit: the strip "only suggested what was typed": a known typed word was pinned first, so context never won, the pair table only re-ranked words found anyway, and lowercase letters got acronyms ("CD"). Also from the phone: the Play Store search box is multi-line with action Search, and the old "multi-line means new line" rule gave it a new-line key; Enter now follows only `IME_FLAG_NO_ENTER_ACTION`, like the platform keyboards. `adb shell dumpsys input_method` shows a field's `inputType` and `imeOptions` without reading any text.
 - 2026-12-11: Names made one scheme (user's call; key and old-to-new list under Milestone names): add-ons are `MN.Y`, steps are "step N", release prep is MX (its size is unknown). Clipboard history added as M7.4, ahead of M8. A "tunnel" idea for sharing with friends came up but is not recorded anywhere in the repo or past sessions; Later's direct-sharing line stands until the user describes it.
+- 2026-12-11, M8: Way 2 (distillation): a MobileNet V3 student (about 5 MB) copies SigLIP 2's image fingerprints; training art is emoji (Fluent, Noto, Twemoji), OpenGameArt visual-novel sprites and Pepper&Carrot crops (CC0 and CC BY; credits needed on the licenses screen). On the user's 56 anime stickers it shares 1.14 of SigLIP's top 3 tags (bar was 2/3); a 3x bigger student (EfficientNet-B3) did no better. The user chose to build it in and judge it on the phone for a week instead. No INTERNET permission kept; app size budget is about 50 MB.
