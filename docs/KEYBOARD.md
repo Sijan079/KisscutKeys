@@ -91,7 +91,7 @@ Which words usually follow which, so suggestions and corrections can use the pre
 ### Suggestion strip (M7)
 
 - One row above the letters, `TOOLBAR_DP` high, shared with the toolbar. It exists whenever Toolbar, Suggestions or Clipboard history is on (`topRow`; the last so the clipboard chip has a home), in every field, so the keyboard never changes height (user's call: an empty row between words rather than a jump). The sticker panel grows by the same height.
-- While a word is being typed in a plain text field: three slots (`stripSlots`). Without a coming fix: second choice, best (bold, middle), third choice. When Autocorrect will change the word on Space: the typed word in quotes (left, keeps it), the fix (bold, middle, lime bar), the next choice. Between words: next-word guesses when there are any (Next-word guesses, below), else the toolbar icons if Toolbar is on, else the clipboard chip in an empty field (Clipboard history), else a blank row. Suggestions and guesses always win over the chip (`chipPlace`).
+- While a word is being typed in a plain text field: three slots (`stripSlots`). Without a coming fix: second choice, best (bold, middle), third choice. When Autocorrect will change the word on Space: the typed word in quotes (left, keeps it), the fix (bold, middle, lime bar), the next choice. Between words: next-word guesses when there are any (Next-word guesses, below), else the clipboard chip in an empty field (in the toolbar, or alone with Toolbar off; Clipboard history), else the toolbar icons if Toolbar is on, else a blank row. Suggestions and guesses always win over the chip (Top row, below).
 - Tapping a slot puts its word in with a space (`Composer.pick`); the quoted word also stops that word being corrected again in the field. Slots are 1/3 of the width and 48 dp high; TalkBack reads the word, or "Keep teh".
 - The lookup runs off the main thread on each keystroke and a result for a word that has changed since is dropped, so typing never waits on it.
 
@@ -118,6 +118,21 @@ Wiring (`StickerImeService`, M7.4 step 4):
 - Paste: a tap calls `use`; the text goes in with `commitText` after the word being typed is kept and the cursor tracker told. A sensitive copy is then gone. If `use` returns null (expired, replaced, or the clock changed under the chip), nothing is pasted and the chip and panel are redrawn from `offers` and `recent`.
 - Clipboard panel (toolbar only): the Clipboard button swaps the keys for the panel inside `TypingView`, so the height never changes. The toolbar stays, with Clipboard lit and a "Clipboard" title; normal copies newest first, ages in whole minutes (`clipAgeMinutes`, 1 to 60); a tap pastes and the row shows "Pasted" for 2 seconds; ABC (or Clipboard again) goes back; Backspace deletes like the key. "Nothing copied" when empty. A new copy redraws the list. A new field or the sticker panel closes it.
 
+### Top row (M7.5)
+
+One rule decides what the row above the keys shows: `shared:core` `autofill.topRowContent`, JVM-tested; `TypingView.renderTopRow` draws its answer. First match wins:
+
+| Situation | The row shows |
+|---|---|
+| Clipboard panel open | The toolbar (with the panel's title), or a blank row with Toolbar off; no chips, no words |
+| Password chips showing | The password chips, the whole row |
+| Suggestions or next-word guesses | The three slots |
+| A clipboard chip offered | The chip in the toolbar, or alone in the row with Toolbar off |
+| Toolbar on | The toolbar icons |
+| Otherwise | A blank row |
+
+Password suggestions (M7.5): `autofill.PasswordChips` holds the password manager's chips for the open field without ever looking inside one. Each request Android makes (a new field) clears the chips and gets a ticket; only the answer for the latest ticket is kept, so a late answer for an old field is dropped; an empty answer, or the field ending, clears them. Chips keep the order given, split into the scrolling ones and the pinned ones. Not wired yet: until M7.5 step 4 the keyboard passes "no password chips", so the row works as before. Chips taking the whole row is a default the step 3 design review may change.
+
 ### Swipe typing (M7)
 
 - Settings, Keyboard, "Swipe typing" (default on, `kb_swipe`; user's call). Read when a finger goes down, so a change applies at once. Only on the letters page of plain text fields (never in passwords, email or web address fields), with one finger, the accents closed and TalkBack not exploring by touch.
@@ -136,10 +151,10 @@ All in `app/ui/android/src/main/java/app/kisscut/keys/keyboard/`:
 - `KeyboardModel`: the sticker panel's state (tab, chip, kind, stickers), unit-tested with the fake library.
 - `EmojiCatalog.kt` (`EmojiCategory`): the built-in emoji list by category, JVM-tested. `EmojiAdapter`: the emoji grid; drops emoji the phone's font cannot draw (`Paint.hasGlyph`).
 - `StickerAdapter`: binds thumbnails with Coil (ImageViews). Animated stickers show their first frame; playback while visible is ROADMAP MX.
-- `SuggestionStrip.kt`: slot layout (`stripSlots`, `nextWordSlots`) and where the clipboard chip goes (`chipPlace`), JVM-tested.
+- `SuggestionStrip.kt`: slot layout (`stripSlots`, `nextWordSlots`), JVM-tested.
 - `KeyFeedback`: key sound and vibration as set in Settings. Settings live in `settings/KeyboardSettings.kt`.
 - `StickerInserter`: sends a sticker (see Inserting a sticker). `InputFields.kt`: password detection. `KeyboardPalette`: Theme.kt tokens as ARGB ints.
-- Shared rules in `app/shared/core`: `InsertPlan.kt` (MIME matching and the insert route), `KeyboardTabs.kt` (tabs, chips, start tab) and `clipboard/` (`ClipboardHistory`, and `ClipDisplay.kt`: the empty-field check, preview and ages).
+- Shared rules in `app/shared/core`: `InsertPlan.kt` (MIME matching and the insert route), `KeyboardTabs.kt` (tabs, chips, start tab), `autofill/` (`PasswordChips`, and `TopRow.kt`: what the top row shows) and `clipboard/` (`ClipboardHistory`, and `ClipDisplay.kt`: the empty-field check, preview and ages).
 - Manifest: service with `android.permission.BIND_INPUT_METHOD`, intent filter `android.view.InputMethod`, `meta-data` pointing at `res/xml/method.xml`.
 - `FileProvider` with authority `<APP_ID>.fileprovider` exposing `files/stickers/` and `cache/send/` (PNG copies). Debug builds add `files/ime-test/` for the keyboard tests.
 

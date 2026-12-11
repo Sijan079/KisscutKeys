@@ -24,6 +24,8 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.kisscut.keys.R
+import app.kisscut.keys.shared.core.autofill.TopRowContent
+import app.kisscut.keys.shared.core.autofill.topRowContent
 import app.kisscut.keys.shared.core.clipboard.Clip
 import app.kisscut.keys.shared.core.clipboard.clipAgeMinutes
 import app.kisscut.keys.shared.core.clipboard.clipPreview
@@ -359,20 +361,26 @@ class TypingView(
         renderTopRow()
     }
 
-    /** Words first, then the chip where [chipPlace] puts it, else the toolbar or a blank row. */
+    /** Draws what [topRowContent] picks: words, the clipboard chip, or the toolbar or a blank row. */
     private fun renderTopRow() {
         val strip = strip ?: return
         strip.removeAllViews()
-        val words = if (clipboardOpen) emptyList() else slots
-        val shown = clip.takeUnless { clipboardOpen }
-        val place = chipPlace(hasChip = shown != null, hasSlots = words.isNotEmpty(), toolbar = toolbar)
+        val shown = clip
+        // Password chips are wired in M7.5 step 4; until then they never show.
+        val content = topRowContent(
+            passwords = false,
+            words = slots.isNotEmpty(),
+            clip = shown != null,
+            toolbar = toolbar,
+            clipboardOpen = clipboardOpen,
+        )
         toolbarChip?.let { holder ->
             holder.removeAllViews()
-            if (place == ChipPlace.TOOLBAR && shown != null) {
+            if (content == TopRowContent.CLIP_IN_TOOLBAR && shown != null) {
                 holder.addView(chipView(shown), FrameLayout.LayoutParams(MATCH, MATCH))
             }
         }
-        if (place == ChipPlace.STRIP && shown != null) {
+        if (content == TopRowContent.CLIP_IN_STRIP && shown != null) {
             strip.visibility = VISIBLE
             strip.addView(
                 chipView(shown),
@@ -383,14 +391,14 @@ class TypingView(
             )
             return
         }
-        if (words.isEmpty()) {
+        if (content != TopRowContent.WORDS) {
             strip.visibility = GONE
             toolbarIcons?.visibility = VISIBLE
             return
         }
         toolbarIcons?.visibility = INVISIBLE
         strip.visibility = VISIBLE
-        words.forEachIndexed { i, slot ->
+        slots.forEachIndexed { i, slot ->
             if (i > 0) {
                 strip.addView(
                     View(context).apply { setBackgroundColor(palette.line) },

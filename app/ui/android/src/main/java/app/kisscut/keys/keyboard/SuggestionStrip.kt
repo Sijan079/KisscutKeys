@@ -48,22 +48,3 @@ private fun ranked(words: List<String>): List<StripSlot?> {
     fun alt(i: Int) = words.getOrNull(i)?.let { StripSlot(it, it, SlotKind.ALT) }
     return listOf(alt(1), StripSlot(words[0], words[0], SlotKind.BEST), alt(2))
 }
-
-/** Where the clipboard chip goes (docs/KEYBOARD.md, Clipboard history). */
-enum class ChipPlace {
-    /** No chip, or suggestions or next-word guesses hold the row (they keep priority). */
-    HIDDEN,
-
-    /** In the toolbar, between Stickers and the Clipboard button. */
-    TOOLBAR,
-
-    /** Alone in the suggestion row, when the toolbar is off: the chip is a kind of suggestion. */
-    STRIP,
-}
-
-/** Where the chip shows: [hasChip] there is one to offer, [hasSlots] the strip shows words, [toolbar] it is on. */
-fun chipPlace(hasChip: Boolean, hasSlots: Boolean, toolbar: Boolean): ChipPlace = when {
-    !hasChip || hasSlots -> ChipPlace.HIDDEN
-    toolbar -> ChipPlace.TOOLBAR
-    else -> ChipPlace.STRIP
-}

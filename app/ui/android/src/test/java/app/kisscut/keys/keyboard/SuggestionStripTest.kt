@@ -49,14 +49,4 @@ class SuggestionStripTest {
         assertTrue(stripSlots("", listOf("the"), null).isEmpty())
         assertTrue(stripSlots("xqz", emptyList(), null).isEmpty())
     }
-
-    @Test
-    fun theChipGoesInTheToolbarOrAloneInTheStripAndWordsKeepPriority() {
-        assertEquals(ChipPlace.TOOLBAR, chipPlace(hasChip = true, hasSlots = false, toolbar = true))
-        assertEquals(ChipPlace.STRIP, chipPlace(hasChip = true, hasSlots = false, toolbar = false))
-        assertEquals(ChipPlace.HIDDEN, chipPlace(hasChip = true, hasSlots = true, toolbar = true))
-        assertEquals(ChipPlace.HIDDEN, chipPlace(hasChip = true, hasSlots = true, toolbar = false))
-        assertEquals(ChipPlace.HIDDEN, chipPlace(hasChip = false, hasSlots = false, toolbar = true))
-        assertEquals(ChipPlace.HIDDEN, chipPlace(hasChip = false, hasSlots = false, toolbar = false))
-    }
 }
