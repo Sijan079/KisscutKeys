@@ -173,6 +173,9 @@ Rules agreed with the user: text only; kept in memory only, never saved; copies 
 
 Done when: a copied text shows as a chip in an empty field (also after deleting everything) and pastes on tap, the panel lists recent copies and pastes the one tapped, a sensitive copy shows as dots and is gone after use, nothing is written to disk, and tests pass on the JVM and the phone.
 
+## M7.5: Password suggestions
+Added 2026-12-11 (user's call), after M7.4 and before M8. Shows the user's password manager (Google Password Manager, Bitwarden or any other autofill service) in the suggestion row of login fields, like Gboard, through Android's inline autofill suggestions (`onCreateInlineSuggestionsRequest` / `onInlineSuggestionsResponse`, Android 11+). The password manager picks the matching accounts from the app's package name or the site's domain; the keyboard only shows the sealed chips Android hands it, never sees a username or password, and a tap lets the password manager fill the field. No network, no new library. Older phones (Android 8 to 10) get no chips; the manager's own popup still works there. Plan the steps with the user first, like M7.4 (phone check first, then design, then wiring).
+
 ## M8: Sticker auto-tagging and quick search
 Changes two v1 non-goals (no ML, no search); confirm with the user before starting.
 - [ ] Choose the on-device image labelling library with the user (rule 7); works without the INTERNET permission
