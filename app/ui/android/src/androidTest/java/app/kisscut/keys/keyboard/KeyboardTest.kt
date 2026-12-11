@@ -651,7 +651,7 @@ class KeyboardTest {
         waitFor { service().lastOutcome?.takeIf { it == InsertOutcome.COPIED } }
         click(KeyboardTags.LETTERS)
         Thread.sleep(1_000)
-        assertTrue(onMain { chipWith(sensitive) != null }, "the sticker copy is the keyboard's own write")
+        assertTrue(chipWith(sensitive) != null, "the sticker copy is the keyboard's own write")
     }
 
     @Test
