@@ -71,6 +71,11 @@ object KeyboardTags {
     const val CLIP_LETTERS = "clip:letters"
     const val CLIP_BACKSPACE = "clip:backspace"
 
+    // Password manager's chips (Android 11+): the row, chip i of the scrolling part, the pinned holder
+    const val PASSWORD_ROW = "password:row"
+    fun passwordChip(index: Int) = "password:chip:$index"
+    const val PASSWORD_PINNED = "password:pinned"
+
     // Suggestion strip, slots 0 to 2 left to right
     const val STRIP = "strip"
     fun suggestion(slot: Int) = "strip:$slot"

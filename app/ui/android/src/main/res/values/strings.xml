@@ -182,6 +182,7 @@
     <!-- Clipboard history (docs/KEYBOARD.md, Clipboard history). -->
     <string name="kb_clipboard">Clipboard</string>
     <string name="kb_clip_paste">Paste %1$s</string>
+    <string name="kb_password_chips">Password suggestions</string>
     <string name="kb_clip_paste_sensitive">Paste copied password</string>
     <string name="kb_clip_empty">Nothing copied</string>
     <string name="kb_clip_pasted">Pasted</string>

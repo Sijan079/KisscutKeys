@@ -12,5 +12,20 @@
             android:name=".debug.ImeTestActivity"
             android:exported="true"
             android:windowSoftInputMode="stateVisible|adjustResize" />
+        <!-- Login screen and made-up password manager for the password chip tests (docs/TESTING.md). The tests pick
+             the service as the autofill service and put the phone's own back; it is never picked otherwise. -->
+        <activity
+            android:name=".debug.LoginTestActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+        <service
+            android:name=".debug.FakeAutofillService"
+            android:exported="true"
+            android:label="@string/debug_fake_autofill"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -5,14 +5,18 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Bundle
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.FrameLayout.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
+import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.core.view.WindowCompat
 import app.kisscut.keys.App
@@ -59,6 +63,7 @@ import java.lang.ref.WeakReference
  * fields that allow learning ([allowsLearning]); nothing typed is sent anywhere. With Clipboard history on (off by
  * default) it also listens to the clipboard and keeps recent copied text in memory ([ClipboardHistory]), and reads at
  * most one character on each side of the cursor to know whether the field is empty ([refreshClip]); nothing is kept.
+ * On Android 11+ it shows the password manager's chips ([InlinePasswordChips]) without ever seeing what they say.
  */
 class StickerImeService : InputMethodService() {
     private var scope: CoroutineScope? = null
@@ -142,6 +147,13 @@ class StickerImeService : InputMethodService() {
 
     /** Between `onStartInputView` and `onFinishInputView`: the field is read only while the keyboard shows. */
     private var inputViewShown = false
+
+    /** The password manager's chips for the open field (Android 11+; null before, where nothing is asked). */
+    private val passwordChips: InlinePasswordChips? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) InlinePasswordChips(this, ::showPasswordChips) else null
+
+    /** The chips drawn for the open field, handed to the letters again when they are rebuilt. */
+    private var shownPasswordChips: PasswordChipViews? = null
 
     /** Last result of a sticker tap (tests read it). */
     @VisibleForTesting
@@ -271,6 +283,7 @@ class StickerImeService : InputMethodService() {
         )
         this.panel = panel
         this.typing = typing
+        typing.showPasswordChips(shownPasswordChips)
         // The sticker panel sets the height; the letters fill the same space on top of it.
         val root = PanelFrame(this).apply {
             addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -389,12 +402,51 @@ class StickerImeService : InputMethodService() {
         super.onFinishInputView(finishingInput)
         panel?.clearHint()
         typing?.dismissPopups()
+        // Here so chips never show hidden (onFinishInput covers a field that ends while hidden).
+        // A field that ends (Android runs this before the
+        // next field starts, and asks again) drops them for good; hiding in the same field only takes the views down
+        // and keeps the ticket, so an answer Android sends again when the keyboard comes back is still taken.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (finishingInput) passwordChips?.fieldEnded() else passwordChips?.hidden()
+        }
+    }
+
+    /** A field ended while the keyboard was hidden: its chips (kept by [onFinishInputView]) are dropped for good. */
+    override fun onFinishInput() {
+        super.onFinishInput()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) passwordChips?.fieldEnded()
+    }
+
+    /**
+     * Android 11+ asks how the password manager's chips should look for this field (docs/KEYBOARD.md, Password
+     * suggestions). Asked in every field, the sticker panel open or not (the chips show when the letters do). No
+     * request (null) when the keyboard has no top row (Toolbar, Suggestions and Clipboard history all off) or the
+     * manager can't take the style: Android then shows the manager's own popup instead.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
+        if (!layoutOf(savedSettings()).topRow) return null
+        return passwordChips?.request(uiExtras, KeyboardPalette.of(this, savedTheme()))
+    }
+
+    /** The manager's chips for the field (an empty answer clears them); Android draws them, never the keyboard. */
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        passwordChips?.answered(response)
+        return true
+    }
+
+    private fun showPasswordChips(chips: PasswordChipViews?) {
+        shownPasswordChips = chips
+        typing?.showPasswordChips(chips)
     }
 
     /** Never take over the screen in landscape: the chat must stay visible. */
     override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onDestroy() {
+        // Chips still being drawn must not reach torn-down views.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) passwordChips?.fieldEnded()
         listenToClipboard(false)
         scope?.cancel()
         scope = null
@@ -797,6 +849,10 @@ class StickerImeService : InputMethodService() {
         /** Whether the keyboard listens to the clipboard now (Clipboard history on). */
         @VisibleForTesting
         internal val StickerImeService.listensToClipboardForTest: Boolean get() = clipListener != null
+
+        /** How many password chips are drawn for the field (counts only, never what they say). Main thread. */
+        @VisibleForTesting
+        internal val StickerImeService.passwordChipCountForTest: Int get() = shownPasswordChips?.count ?: 0
 
         /** Whether the keyboard holds no copy at all (sensitive or not). Main thread. */
         @VisibleForTesting

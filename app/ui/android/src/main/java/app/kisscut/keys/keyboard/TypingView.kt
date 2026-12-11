@@ -33,12 +33,13 @@ import app.kisscut.keys.shared.core.clipboard.clipPreview
 /**
  * The typing keyboard (docs/KEYBOARD.md, Typing layout): letters, `?123` and `=\<` pages, Shift with caps lock,
  * Backspace that repeats while held, an Enter key that shows the field's action and a sticker key.
- * Holding Space opens the keyboard list. With [topRow] on, a row above the keys shows suggestions while a word is
- * being typed and, between words, the toolbar (Stickers and emoji, the clipboard chip, Clipboard if [clipboardButton],
- * Settings) if [toolbar] is on, else the clipboard chip or nothing; the row never changes height. With the toolbar,
- * the sticker key leaves the bottom row. The Clipboard button swaps the keys for the clipboard panel (copies, ABC,
- * Backspace) under the same toolbar. It only reports key presses through [actions]; it never sees the field's text,
- * only the copies the keyboard hands it ([showClip], [openClipboard]).
+ * Holding Space opens the keyboard list. With [topRow] on, a row above the keys shows the password manager's chips
+ * while there are any ([showPasswordChips]), suggestions while a word is being typed and, between words, the toolbar
+ * (Stickers and emoji, the clipboard chip, Clipboard if [clipboardButton], Settings) if [toolbar] is on, else the
+ * clipboard chip or nothing; the row never changes height. With the toolbar, the sticker key leaves the bottom row.
+ * The Clipboard button swaps the keys for the clipboard panel (copies, ABC, Backspace) under the same toolbar. It only
+ * reports key presses through [actions]; it never sees the field's text, only the copies the keyboard hands it
+ * ([showClip], [openClipboard]), and never what a password chip says (Android draws those).
  */
 @SuppressLint("ViewConstructor")
 class TypingView(
@@ -111,6 +112,12 @@ class TypingView(
     private var slots: List<StripSlot?> = emptyList()
     private var clip: Clip? = null
     private var toolbarChip: FrameLayout? = null
+
+    /** The password manager's chips, or null; the row holding them is rebuilt with the keys, the chips moved over. */
+    private var passwords: PasswordChipViews? = null
+    private var passwordRow: View? = null
+    private var passwordChipsLayout: LinearLayout? = null
+    private var passwordPinned: FrameLayout? = null
 
     /** The clipboard panel shows in place of the keys; [clipboardClips] newest first, aged from [clipboardNow]. */
     var clipboardOpen = false
@@ -187,6 +194,14 @@ class TypingView(
         renderTopRow()
     }
 
+    /** The password manager's drawn chips, or null when there are none (docs/KEYBOARD.md, Password suggestions). */
+    internal fun showPasswordChips(chips: PasswordChipViews?) {
+        if (chips === passwords) return
+        passwords = chips
+        fillPasswordRow()
+        renderTopRow()
+    }
+
     /** Shows the clipboard panel with [clips] (normal copies, newest first), their ages counted from [now]. */
     fun openClipboard(clips: List<Clip>, now: Long) {
         clipboardClips = clips
@@ -209,6 +224,9 @@ class TypingView(
         letterLabels.clear()
         shiftIcon = null
         toolbarChip = null
+        passwordRow = null
+        passwordChipsLayout = null
+        passwordPinned = null
         if (topRow) addView(topRowView(), LayoutParams(MATCH, dp(TOOLBAR_DP)))
         if (clipboardOpen) {
             addView(clipboardList(), LayoutParams(MATCH, 0).apply { weight = 1f })
@@ -353,6 +371,73 @@ class TypingView(
             tag = KeyboardTags.STRIP
             visibility = GONE
         }.also { addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
+        passwordRow = passwordRowView().also { addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
+        fillPasswordRow()
+    }
+
+    /**
+     * The password chips' row: a sideways-scrolling part (TalkBack scrolls it with its scroll actions; each chip
+     * carries the password manager's own description) and, beside it, a holder for the pinned chip, so the two never
+     * overlap. Hidden until chips show.
+     */
+    private fun passwordRowView() = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        tag = KeyboardTags.PASSWORD_ROW
+        visibility = GONE
+        val chips = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, dp(PASSWORD_ROW_MARGIN_DP), 0)
+        }
+        passwordChipsLayout = chips
+        addView(
+            android.widget.HorizontalScrollView(context).apply {
+                contentDescription = context.getString(R.string.kb_password_chips)
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = OVER_SCROLL_NEVER
+                addView(chips, FrameLayout.LayoutParams(WRAP, MATCH))
+            },
+            LayoutParams(0, MATCH).apply { weight = 1f },
+        )
+        passwordPinned = FrameLayout(context).apply {
+            tag = KeyboardTags.PASSWORD_PINNED
+            visibility = GONE
+        }.also { addView(it, LayoutParams(WRAP, MATCH).apply { marginEnd = dp(PASSWORD_ROW_MARGIN_DP) }) }
+    }
+
+    /** Moves the current chips into the current row (the views outlive a rebuild, so they leave the old one first). */
+    private fun fillPasswordRow() {
+        val row = passwordChipsLayout ?: return
+        val pinned = passwordPinned ?: return
+        row.removeAllViews()
+        pinned.removeAllViews()
+        val chips = passwords
+        chips?.scrolling?.forEachIndexed { i, chip ->
+            chip.view.tag = KeyboardTags.passwordChip(i)
+            row.addView(
+                detached(chip.view),
+                LayoutParams(chip.width, chip.height).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    marginStart = dp(PASSWORD_ROW_MARGIN_DP)
+                },
+            )
+        }
+        chips?.pinned?.firstOrNull()?.let { chip ->
+            pinned.addView(
+                detached(chip.view),
+                FrameLayout.LayoutParams(chip.width, chip.height, Gravity.CENTER_VERTICAL).apply {
+                    marginStart = dp(PASSWORD_ROW_MARGIN_DP)
+                },
+            )
+        }
+        pinned.visibility = if (chips?.pinned.isNullOrEmpty()) GONE else VISIBLE
+        (row.parent as? View)?.scrollTo(0, 0)
+    }
+
+    private fun detached(view: View): View {
+        (view.parent as? ViewGroup)?.removeView(view)
+        return view
     }
 
     /** Shows [newSlots] (from [stripSlots]); an empty list shows the toolbar, the clipboard chip or a blank row. */
@@ -361,14 +446,16 @@ class TypingView(
         renderTopRow()
     }
 
-    /** Draws what [topRowContent] picks: words, the clipboard chip, or the toolbar or a blank row. */
+    /**
+     * Draws what [topRowContent] picks: the password chips, words, the clipboard chip, or the toolbar or a blank row.
+     * The password chips are only shown or hidden here (they are placed by [fillPasswordRow]).
+     */
     private fun renderTopRow() {
         val strip = strip ?: return
         strip.removeAllViews()
         val shown = clip
-        // Password chips are wired in M7.5 step 4; until then they never show.
         val content = topRowContent(
-            passwords = false,
+            passwords = passwords != null,
             words = slots.isNotEmpty(),
             clip = shown != null,
             toolbar = toolbar,
@@ -379,6 +466,12 @@ class TypingView(
             if (content == TopRowContent.CLIP_IN_TOOLBAR && shown != null) {
                 holder.addView(chipView(shown), FrameLayout.LayoutParams(MATCH, MATCH))
             }
+        }
+        passwordRow?.visibility = if (content == TopRowContent.PASSWORDS) VISIBLE else GONE
+        if (content == TopRowContent.PASSWORDS) {
+            strip.visibility = GONE
+            toolbarIcons?.visibility = INVISIBLE
+            return
         }
         if (content == TopRowContent.CLIP_IN_STRIP && shown != null) {
             strip.visibility = VISIBLE

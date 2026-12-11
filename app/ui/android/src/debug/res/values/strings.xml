@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only. -->
+<resources>
+    <!-- Name of the test autofill service in the phone's autofill settings (debug builds). -->
+    <string name="debug_fake_autofill" translatable="false">Kisscut test autofill (debug)</string>
+</resources>

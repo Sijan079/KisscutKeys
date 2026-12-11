@@ -1021,8 +1021,8 @@ class KeyboardTest {
     }
 }
 
-/** Keyboard settings in memory: tests never write the phone's real settings file. */
-private class MemoryKeyboardSettings : KeyboardSettingsStore {
+/** Keyboard settings in memory: tests never write the phone's real settings file (also used by PasswordChipsTest). */
+internal class MemoryKeyboardSettings : KeyboardSettingsStore {
     override val settings = kotlinx.coroutines.flow.MutableStateFlow(KeyboardSettings())
     override suspend fun set(settings: KeyboardSettings) {
         this.settings.value = settings
