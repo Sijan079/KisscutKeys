@@ -76,6 +76,7 @@ object SettingsTags {
     const val CLEAR_LEARNED = "settings:kb-clear-learned"
     const val CLEAR_LEARNED_CONFIRM = "settings:kb-clear-learned:confirm"
     const val SWIPE = "settings:kb-swipe"
+    const val CLIPBOARD_HISTORY = "settings:kb-clipboard-history"
     fun trail(thickness: TrailThickness) = "settings:kb-trail:" + thickness.key
     const val LICENSES = "settings:licenses"
     fun height(height: KeyboardHeight) = "settings:kb-height:" + height.key
@@ -249,8 +250,9 @@ private fun ThemeSegments(selected: ThemeMode, onPick: (ThemeMode) -> Unit) = Se
 )
 
 /**
- * Key sound, vibration, number row, autocorrect, learning, swipe and toolbar switches, then the keyboard height.
- * Applied at the next text field. "Clear learned words" hangs under Learn new words while any are learned.
+ * Key sound, vibration, number row, autocorrect, learning, swipe, toolbar and clipboard history switches, then the
+ * keyboard height. Applied at the next text field, except Clipboard history, which the running keyboard follows at
+ * once. "Clear learned words" hangs under Learn new words while any are learned.
  */
 @Composable
 private fun KeyboardGroup(
@@ -319,6 +321,10 @@ private fun KeyboardGroup(
         HorizontalDivider(color = StickersTheme.colors.line)
         SwitchRow(R.string.settings_kb_toolbar, settings.toolbar, SettingsTags.TOOLBAR) {
             onChange(settings.copy(toolbar = it))
+        }
+        HorizontalDivider(color = StickersTheme.colors.line)
+        SwitchRow(R.string.settings_kb_clipboard_history, settings.clipboardHistory, SettingsTags.CLIPBOARD_HISTORY) {
+            onChange(settings.copy(clipboardHistory = it))
         }
         HorizontalDivider(color = StickersTheme.colors.line)
         Column(

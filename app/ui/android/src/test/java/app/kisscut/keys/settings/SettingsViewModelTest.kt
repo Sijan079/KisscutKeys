@@ -75,6 +75,23 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun clipboardHistoryStartsOffAndTheSwitchIsSaved() = runTest(dispatcher) {
+        val keyboard = FakeKeyboard()
+        val vm = SettingsViewModel(FakeThemes(), keyboard, MutableStateFlow(0)) { 0 }
+        advanceUntilIdle()
+        assertFalse(vm.state.value.keyboard.clipboardHistory, "off by default")
+
+        vm.setKeyboard(vm.state.value.keyboard.copy(clipboardHistory = true))
+        advanceUntilIdle()
+        assertTrue(keyboard.settings.value.clipboardHistory)
+        assertTrue(vm.state.value.keyboard.clipboardHistory)
+
+        vm.setKeyboard(vm.state.value.keyboard.copy(clipboardHistory = false))
+        advanceUntilIdle()
+        assertEquals(KeyboardSettings(), keyboard.settings.value)
+    }
+
+    @Test
     fun clearingLearnedWordsAsksFirstThenForgetsThem() = runTest(dispatcher) {
         val learned = MutableStateFlow(7)
         var cleared = 0

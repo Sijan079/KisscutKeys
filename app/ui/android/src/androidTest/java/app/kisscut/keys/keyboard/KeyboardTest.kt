@@ -22,6 +22,7 @@ import app.kisscut.keys.settings.KeyboardHeight
 import app.kisscut.keys.settings.KeyboardSettings
 import app.kisscut.keys.settings.KeyboardSettingsStore
 import app.kisscut.keys.keyboard.StickerImeService.Companion.clearClipboardHistoryForTest
+import app.kisscut.keys.keyboard.StickerImeService.Companion.clipboardHistoryEmptyForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.inserterForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.listensToClipboardForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.loadedForTest
@@ -651,6 +652,34 @@ class KeyboardTest {
         click(KeyboardTags.LETTERS)
         Thread.sleep(1_000)
         assertTrue(onMain { chipWith(sensitive) != null }, "the sticker copy is the keyboard's own write")
+    }
+
+    @Test
+    fun turningClipboardHistoryOffWhileTheKeyboardIsUpForgetsEverythingAtOnce() {
+        withClipboardHistory(toolbar = true)
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("forget me")
+        waitFor { chipWith(app.getString(R.string.kb_clip_paste, "forget me")) }
+        click(KeyboardTags.TOOLBAR_CLIPBOARD, inTyping = true)
+        waitFor { onMain { shownInTyping(KeyboardTags.clipRow(0)) } }
+
+        // Off in Settings while the same field stays open: no new field, no new copy.
+        keyboardSettings.settings.value = KeyboardSettings(toolbar = true)
+        waitFor { onMain { (!service().listensToClipboardForTest).takeIf { it } } }
+        assertTrue(onMain { service().clipboardHistoryEmptyForTest }, "every copy forgotten")
+        waitFor { onMain { shownInTyping(KeyboardTags.key("q")) } }
+        assertNull(onMain { shownChip() })
+        assertNull(onMain { shownInTyping(KeyboardTags.clipRow(0)) }, "the panel closed")
+        waitFor { onMain { (shownInTyping(KeyboardTags.TOOLBAR_CLIPBOARD) == null).takeIf { it } } }
+
+        // On again: nothing old comes back, and the next copy shows.
+        keyboardSettings.settings.value = KeyboardSettings(toolbar = true, clipboardHistory = true)
+        waitFor { onMain { service().listensToClipboardForTest.takeIf { it } } }
+        waitFor { onMain { shownInTyping(KeyboardTags.TOOLBAR_CLIPBOARD) } }
+        assertNull(onMain { shownChip() })
+        copyText("a new copy")
+        waitFor { chipWith(app.getString(R.string.kb_clip_paste, "a new copy")) }
     }
 
     @Test

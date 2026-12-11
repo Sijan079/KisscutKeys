@@ -95,6 +95,10 @@ Deleting stickers always removes the files from disk in the same operation. If a
 
 Since M7.1: the keyboard's learned words live in `no_backup/learned_words.txt`, never in the database, backups or packs. Format and rules: KEYBOARD.md, Learned words.
 
+## Clipboard history (never stored)
+
+Since M7.4: copied text is held in the keyboard's memory only, for at most an hour, and is never written to the database, a file, backups or packs, or shared. Off by default; passwords are never listed, the keyboard reads at most one character on each side of the cursor to see whether the field is empty, and turning it off forgets every copy at once. Rules: KEYBOARD.md, Clipboard history.
+
 ## Settings (not in Room)
 
 DataStore (file `settings`) keys: `keyboard_setup_dismissed` (bool, since M4: setup was finished or skipped). `theme` (string: system, dark, light; since M5). Keyboard settings (since M6): `kb_key_sound` (bool, default false), `kb_vibration` (bool, default true), `kb_number_row` (bool, default false), `kb_toolbar` (bool, default false; since M6 step 7), `kb_autocorrect` (bool, default false; M7), `kb_suggestions` (bool, default true; M7; ignored while autocorrect is on), `kb_learn_words` (bool, default true; M7.1), `kb_swipe` (bool, default true; M7), `kb_swipe_trail` (string: thin, medium, thick; unknown means medium; M7), `kb_height` (string: small, normal, large; unknown means normal), `kb_clipboard_history` (bool, default false; M7.4; off means the keyboard never reads the clipboard; the copies themselves are never stored); never exported. `animateStickers` (bool) comes in MX with playback. "Back up everything" always includes the theme (user's own backup); shared collections never include settings; `keyboard_setup_dismissed` is never exported. Importing a pack with a theme applies it. All keys live in one DataStore file through one delegate (`setup/AndroidKeyboardSetup.kt`); a second delegate on the same file would crash.

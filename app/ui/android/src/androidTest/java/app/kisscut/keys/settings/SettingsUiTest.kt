@@ -200,6 +200,27 @@ class SettingsUiTest {
     }
 
     @Test
+    fun clipboardHistorySwitchStartsOffAndTurnsTheSettingOnAndOff() {
+        var keyboard by mutableStateOf(KeyboardSettings())
+        rule.setContent {
+            StickersTheme {
+                SettingsScreen(
+                    SettingsUiState(keyboard = keyboard),
+                    SettingsActions(onKeyboard = { keyboard = it }),
+                    onNavigate = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Clipboard history").performScrollTo().assertExists()
+        rule.onNodeWithTag(SettingsTags.CLIPBOARD_HISTORY).performScrollTo().assertIsOff()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsOn()
+        assertEquals(KeyboardSettings(clipboardHistory = true), keyboard)
+        rule.onNodeWithTag(SettingsTags.CLIPBOARD_HISTORY).performSemanticsAction(SemanticsActions.OnClick)
+            .assertIsOff()
+        assertEquals(KeyboardSettings(), keyboard)
+    }
+
+    @Test
     fun importShowsASummaryAndFailuresSayWhy() {
         val backend = Backend()
         val vm = BackupViewModel(backend, Themes(), flowOf(emptyList()))
