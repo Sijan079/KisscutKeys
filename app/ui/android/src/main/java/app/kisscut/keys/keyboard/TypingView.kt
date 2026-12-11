@@ -19,18 +19,24 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.kisscut.keys.R
+import app.kisscut.keys.shared.core.clipboard.Clip
+import app.kisscut.keys.shared.core.clipboard.clipAgeMinutes
+import app.kisscut.keys.shared.core.clipboard.clipPreview
 
 /**
  * The typing keyboard (docs/KEYBOARD.md, Typing layout): letters, `?123` and `=\<` pages, Shift with caps lock,
  * Backspace that repeats while held, an Enter key that shows the field's action and a sticker key.
  * Holding Space opens the keyboard list. With [topRow] on, a row above the keys shows suggestions while a word is
- * being typed and, between words, the toolbar (Stickers, Emoji, Settings and Switch keyboard) if [toolbar] is on,
- * else nothing; the row never changes height. With the toolbar, the sticker key leaves the bottom row.
- * It only reports key presses through [actions]; it never sees the field's text.
+ * being typed and, between words, the toolbar (Stickers and emoji, the clipboard chip, Clipboard if [clipboardButton],
+ * Settings) if [toolbar] is on, else the clipboard chip or nothing; the row never changes height. With the toolbar,
+ * the sticker key leaves the bottom row. The Clipboard button swaps the keys for the clipboard panel (copies, ABC,
+ * Backspace) under the same toolbar. It only reports key presses through [actions]; it never sees the field's text,
+ * only the copies the keyboard hands it ([showClip], [openClipboard]).
  */
 @SuppressLint("ViewConstructor")
 class TypingView(
@@ -41,6 +47,8 @@ class TypingView(
     private val numberRow: Boolean = false,
     private val toolbar: Boolean = false,
     private val topRow: Boolean = toolbar,
+    /** Clipboard history is on: the toolbar has a Clipboard button. */
+    private val clipboardButton: Boolean = false,
 ) : LinearLayout(context) {
 
     interface Actions {
@@ -52,7 +60,7 @@ class TypingView(
         fun onEnter()
         fun onStickers()
 
-        /** Opens the system keyboard list (hold Space, or the toolbar). */
+        /** Opens the system keyboard list (hold Space). */
         fun onSwitchKeyboard()
 
         /** Toolbar: the app's Settings screen. */
@@ -69,6 +77,12 @@ class TypingView(
 
         /** The swipe trail's width at its head, in dp (Settings, Trail thickness); asked when a swipe starts. */
         fun trailWidthDp(): Float
+
+        /** Toolbar: the Clipboard button; the keyboard answers with [openClipboard]. */
+        fun onClipboard()
+
+        /** The chip or a panel row was tapped: paste [clip]; false if it has gone since (nothing pasted). */
+        fun onPasteClip(clip: Clip): Boolean
     }
 
     val shift = ShiftLogic()
@@ -93,6 +107,14 @@ class TypingView(
     private var toolbarIcons: View? = null
     private var strip: LinearLayout? = null
     private var slots: List<StripSlot?> = emptyList()
+    private var clip: Clip? = null
+    private var toolbarChip: FrameLayout? = null
+
+    /** The clipboard panel shows in place of the keys; [clipboardClips] newest first, aged from [clipboardNow]. */
+    var clipboardOpen = false
+        private set
+    private var clipboardClips: List<Clip> = emptyList()
+    private var clipboardNow = 0L
 
     init {
         orientation = VERTICAL
@@ -156,12 +178,42 @@ class TypingView(
         super.onDetachedFromWindow()
     }
 
+    /** The newest copy for the chip, or null for none (the field has text, or nothing is copied). */
+    fun showClip(newClip: Clip?) {
+        if (newClip == clip) return
+        clip = newClip
+        renderTopRow()
+    }
+
+    /** Shows the clipboard panel with [clips] (normal copies, newest first), their ages counted from [now]. */
+    fun openClipboard(clips: List<Clip>, now: Long) {
+        clipboardClips = clips
+        clipboardNow = now
+        clipboardOpen = true
+        build()
+    }
+
+    /** Back to the keys (ABC, a new field, the sticker panel). */
+    fun closeClipboard() {
+        if (!clipboardOpen) return
+        clipboardOpen = false
+        clipboardClips = emptyList()
+        build()
+    }
+
     private fun build() {
         popups.dismissAll()
         removeAllViews()
         letterLabels.clear()
         shiftIcon = null
+        toolbarChip = null
         if (topRow) addView(topRowView(), LayoutParams(MATCH, dp(TOOLBAR_DP)))
+        if (clipboardOpen) {
+            addView(clipboardList(), LayoutParams(MATCH, 0).apply { weight = 1f })
+            addView(clipboardBottomRow(), LayoutParams(MATCH, dp(48)).apply { topMargin = dp(2) })
+            showSuggestions(slots)
+            return
+        }
         for (row in typingRows(page, numberRow, toolbar)) {
             val line = LinearLayout(context).apply {
                 orientation = HORIZONTAL
@@ -301,19 +353,44 @@ class TypingView(
         }.also { addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
     }
 
-    /** Shows [newSlots] (from [stripSlots]); an empty list shows the toolbar or a blank row. */
+    /** Shows [newSlots] (from [stripSlots]); an empty list shows the toolbar, the clipboard chip or a blank row. */
     fun showSuggestions(newSlots: List<StripSlot?>) {
         slots = newSlots
+        renderTopRow()
+    }
+
+    /** Words first, then the chip where [chipPlace] puts it, else the toolbar or a blank row. */
+    private fun renderTopRow() {
         val strip = strip ?: return
         strip.removeAllViews()
-        if (newSlots.isEmpty()) {
+        val words = if (clipboardOpen) emptyList() else slots
+        val shown = clip.takeUnless { clipboardOpen }
+        val place = chipPlace(hasChip = shown != null, hasSlots = words.isNotEmpty(), toolbar = toolbar)
+        toolbarChip?.let { holder ->
+            holder.removeAllViews()
+            if (place == ChipPlace.TOOLBAR && shown != null) {
+                holder.addView(chipView(shown), FrameLayout.LayoutParams(MATCH, MATCH))
+            }
+        }
+        if (place == ChipPlace.STRIP && shown != null) {
+            strip.visibility = VISIBLE
+            strip.addView(
+                chipView(shown),
+                LayoutParams(0, MATCH).apply {
+                    weight = 1f
+                    setMargins(dp(8), 0, dp(8), 0)
+                },
+            )
+            return
+        }
+        if (words.isEmpty()) {
             strip.visibility = GONE
             toolbarIcons?.visibility = VISIBLE
             return
         }
         toolbarIcons?.visibility = INVISIBLE
         strip.visibility = VISIBLE
-        newSlots.forEachIndexed { i, slot ->
+        words.forEachIndexed { i, slot ->
             if (i > 0) {
                 strip.addView(
                     View(context).apply { setBackgroundColor(palette.line) },
@@ -448,19 +525,34 @@ class TypingView(
             }
     }
 
-    /** Stickers and Emoji on the left, Settings and Switch keyboard on the right; flat icons, no key fill. */
+    /**
+     * Stickers and emoji on the left, then the clipboard chip (or the "Clipboard" title while the panel shows), then
+     * Clipboard (lit while the panel shows) and Settings on the right; flat icons, no key fill.
+     */
     private fun toolbarRow() = LinearLayout(context).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         tag = KeyboardTags.TOOLBAR
-        fun button(icon: Int, label: Int, testTag: String, enabled: Boolean = true, onTap: () -> Unit) =
+        fun button(
+            icon: Int,
+            label: Int,
+            testTag: String,
+            enabled: Boolean = true,
+            lit: Boolean = false,
+            onTap: () -> Unit,
+        ) =
             FrameLayout(context).apply {
                 tag = testTag
                 contentDescription = context.getString(label)
-                background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_pressed), keyShape(palette.raised))
-                    addState(intArrayOf(), null)
+                background = if (lit) {
+                    keyShape(palette.lime)
+                } else {
+                    StateListDrawable().apply {
+                        addState(intArrayOf(android.R.attr.state_pressed), keyShape(palette.raised))
+                        addState(intArrayOf(), null)
+                    }
                 }
+                isSelected = lit
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.4f
                 isClickable = true
@@ -468,7 +560,7 @@ class TypingView(
                 addView(
                     ImageView(context).apply {
                         setImageResource(icon)
-                        imageTintList = ColorStateList.valueOf(palette.text)
+                        imageTintList = ColorStateList.valueOf(if (lit) palette.onLime else palette.text)
                         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                     },
                     FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER),
@@ -487,12 +579,220 @@ class TypingView(
         val settings = button(R.drawable.ic_kb_settings, R.string.kb_keyboard_settings, KeyboardTags.TOOLBAR_SETTINGS) {
             actions.onSettings()
         }
-        val switch = button(R.drawable.ic_kb_keyboard, R.string.kb_switch_keyboard, KeyboardTags.TOOLBAR_SWITCH) {
-            actions.onSwitchKeyboard()
-        }
         addView(stickers, LayoutParams(dp(TOOLBAR_DP), MATCH))
-        addView(View(context), LayoutParams(0, MATCH).apply { weight = 1f })
-        for (b in listOf(settings, switch)) addView(b, LayoutParams(dp(TOOLBAR_DP), MATCH))
+        val middle = LayoutParams(0, MATCH).apply {
+            weight = 1f
+            setMargins(dp(4), 0, dp(4), 0)
+        }
+        if (clipboardOpen) {
+            addView(
+                TextView(context).apply {
+                    text = context.getString(R.string.kb_clipboard)
+                    textSize = 16f
+                    setTextColor(palette.text)
+                    applyFigtree(800)
+                    gravity = Gravity.CENTER_VERTICAL
+                    maxLines = 1
+                    ViewCompat.setAccessibilityHeading(this, true)
+                },
+                middle,
+            )
+        } else {
+            toolbarChip = FrameLayout(context).also { addView(it, middle) }
+        }
+        if (clipboardButton) {
+            val clipboard = button(
+                R.drawable.ic_kb_clipboard,
+                R.string.kb_clipboard,
+                KeyboardTags.TOOLBAR_CLIPBOARD,
+                lit = clipboardOpen,
+            ) { if (clipboardOpen) closeClipboard() else actions.onClipboard() }
+            addView(clipboard, LayoutParams(dp(TOOLBAR_DP), MATCH))
+        }
+        addView(settings, LayoutParams(dp(TOOLBAR_DP), MATCH))
+    }
+
+    /**
+     * The newest copy as a 34 dp pill in the 48 dp row: its text on one line cut off with an ellipsis, or eight dots
+     * and a lime lock for a sensitive copy. A tap pastes it.
+     */
+    private fun chipView(c: Clip) = FrameLayout(context).apply {
+        tag = KeyboardTags.CLIP_CHIP
+        val preview = clipPreview(c.text)
+        contentDescription = if (c.isSensitive) {
+            context.getString(R.string.kb_clip_paste_sensitive)
+        } else {
+            context.getString(R.string.kb_clip_paste, preview)
+        }
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), chipShape(palette.line))
+            addState(intArrayOf(), chipShape(palette.raised))
+        }
+        isClickable = true
+        isFocusable = true
+        val content = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            if (c.isSensitive) {
+                addView(
+                    ImageView(context).apply {
+                        setImageResource(R.drawable.ic_kb_lock)
+                        imageTintList = ColorStateList.valueOf(palette.lime)
+                        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                    },
+                    LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(6) },
+                )
+            }
+            addView(
+                TextView(context).apply {
+                    text = if (c.isSensitive) SENSITIVE_DOTS else preview
+                    textSize = 14f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(palette.text)
+                    applyFigtree(600)
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LayoutParams(WRAP, WRAP),
+            )
+        }
+        addView(
+            content,
+            FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_VERTICAL or Gravity.START)
+                .apply { setMargins(dp(14), 0, dp(14), 0) },
+        )
+        setOnClickListener {
+            tap(it)
+            actions.onPasteClip(c)
+        }
+    }
+
+    private fun chipShape(color: Int): Drawable =
+        InsetDrawable(rounded(color, dp(17f)), 0, dp((TOOLBAR_DP - CHIP_DP) / 2), 0, dp((TOOLBAR_DP - CHIP_DP) / 2))
+
+    /** The clipboard panel's list: normal copies newest first, or "Nothing copied". */
+    private fun clipboardList(): View {
+        if (clipboardClips.isEmpty()) {
+            return TextView(context).apply {
+                tag = KeyboardTags.CLIP_EMPTY
+                text = context.getString(R.string.kb_clip_empty)
+                textSize = 15f
+                setTextColor(palette.muted)
+                applyFigtree(600)
+                gravity = Gravity.CENTER
+            }
+        }
+        val list = LinearLayout(context).apply {
+            tag = KeyboardTags.CLIP_LIST
+            orientation = VERTICAL
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        clipboardClips.forEachIndexed { i, c -> list.addView(clipRow(i, c), LayoutParams(MATCH, WRAP)) }
+        return ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = OVER_SCROLL_NEVER
+            addView(list)
+        }
+    }
+
+    /**
+     * One copy: up to two lines of its text and its age on the right, at least 48 dp tall. A tap pastes it, and the
+     * row shows a lime check and "Pasted" for [PASTED_MS], then its text again.
+     */
+    private fun clipRow(index: Int, c: Clip) = LinearLayout(context).apply {
+        tag = KeyboardTags.clipRow(index)
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(48)
+        val preview = clipPreview(c.text)
+        contentDescription = context.getString(R.string.kb_clip_paste, preview)
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), rowShape(palette.line))
+            addState(intArrayOf(), rowShape(palette.raised))
+        }
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        isClickable = true
+        isFocusable = true
+        val text = TextView(context).apply {
+            this.text = preview
+            textSize = 15f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(palette.text)
+            applyFigtree(600)
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val pasted = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = GONE
+            accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+            addView(
+                ImageView(context).apply {
+                    setImageResource(R.drawable.ic_kb_done)
+                    imageTintList = ColorStateList.valueOf(palette.lime)
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) },
+            )
+            addView(
+                TextView(context).apply {
+                    this.text = context.getString(R.string.kb_clip_pasted)
+                    textSize = 15f
+                    setTextColor(palette.text)
+                    applyFigtree(700)
+                },
+                LayoutParams(WRAP, WRAP),
+            )
+        }
+        val age = TextView(context).apply {
+            this.text = context.getString(R.string.kb_clip_age, clipAgeMinutes(c.copiedAt, clipboardNow))
+            textSize = 13f
+            setTextColor(palette.muted)
+            applyFigtree(700)
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addView(text, LayoutParams(0, WRAP).apply { weight = 1f })
+        addView(pasted, LayoutParams(0, WRAP).apply { weight = 1f })
+        addView(age, LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
+        val revert = Runnable {
+            pasted.visibility = GONE
+            text.visibility = VISIBLE
+            age.visibility = VISIBLE
+        }
+        setOnClickListener {
+            tap(it)
+            if (actions.onPasteClip(c)) {
+                text.visibility = GONE
+                age.visibility = INVISIBLE
+                pasted.visibility = VISIBLE
+                removeCallbacks(revert)
+                postDelayed(revert, PASTED_MS)
+            }
+        }
+    }
+
+    private fun rowShape(color: Int): Drawable = InsetDrawable(rounded(color, dp(12f)), dp(3), dp(3), dp(3), dp(3))
+
+    /** ABC (back to the letters) and Backspace under the clipboard list. */
+    private fun clipboardBottomRow() = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val letters = textKey(context.getString(R.string.kb_page_letters), special = true, KeyboardTags.CLIP_LETTERS)
+            .apply {
+                (getChildAt(0) as TextView).textSize = 15f
+                contentDescription = context.getString(R.string.kb_key_letters)
+                setOnClickListener {
+                    tap(it)
+                    closeClipboard()
+                }
+            }
+        val backspace =
+            iconKey(R.drawable.ic_kb_backspace, R.string.kb_backspace, special = true, KeyboardTags.CLIP_BACKSPACE)
+                .apply { repeatWhileHeld(this) }
+        addView(letters, LayoutParams(0, MATCH).apply { weight = 1.5f })
+        addView(View(context), LayoutParams(0, MATCH).apply { weight = 7f })
+        addView(backspace, LayoutParams(0, MATCH).apply { weight = 1.5f })
     }
 
     /**
@@ -675,5 +975,14 @@ class TypingView(
         /** Longer than a letter's accents: a slow tap on Space must still type a space. */
         const val SPACE_HOLD_MS = 500L
         const val SLIDE_STEP_DP = 12
+
+        /** The chip's pill height inside the 48 dp row (design: "Clipboard" page, option C). */
+        const val CHIP_DP = 34
+
+        /** How long a pasted panel row shows "Pasted". */
+        const val PASTED_MS = 2000L
+
+        /** A sensitive copy on the chip: eight bullets, built here (not text to translate). */
+        val SENSITIVE_DOTS = "\u2022".repeat(8)
     }
 }

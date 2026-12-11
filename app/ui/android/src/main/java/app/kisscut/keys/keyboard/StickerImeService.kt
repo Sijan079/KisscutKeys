@@ -1,7 +1,11 @@
 package app.kisscut.keys.keyboard
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
+import android.os.Build
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -20,6 +24,9 @@ import app.kisscut.keys.settings.ThemeMode
 import app.kisscut.keys.debug.FieldTypesLog
 import app.kisscut.keys.shared.core.KeyboardTab
 import app.kisscut.keys.shared.core.StickerKind
+import app.kisscut.keys.shared.core.clipboard.Clip
+import app.kisscut.keys.shared.core.clipboard.ClipboardHistory
+import app.kisscut.keys.shared.core.clipboard.fieldIsEmpty
 import app.kisscut.keys.shared.core.words.Composer
 import app.kisscut.keys.shared.core.words.Edit
 import app.kisscut.keys.shared.core.words.KeyLayout
@@ -47,7 +54,9 @@ import java.lang.ref.WeakReference
  * lengths of its own edits ([CursorTracker]). The only thing it ever reads is the one character before the cursor
  * when a word starts where it didn't put the cursor, to see whether that word stands on its own (a space, a new
  * line or the field start). The only typing it keeps is new words for the personal word list, on this phone, in
- * fields that allow learning ([allowsLearning]); nothing typed is sent anywhere.
+ * fields that allow learning ([allowsLearning]); nothing typed is sent anywhere. With Clipboard history on (off by
+ * default) it also listens to the clipboard and keeps recent copied text in memory ([ClipboardHistory]), and reads at
+ * most one character on each side of the cursor to know whether the field is empty ([refreshClip]); nothing is kept.
  */
 class StickerImeService : InputMethodService() {
     private var scope: CoroutineScope? = null
@@ -66,6 +75,7 @@ class StickerImeService : InputMethodService() {
         val height: KeyboardHeight,
         val toolbar: Boolean,
         val topRow: Boolean,
+        val clipboard: Boolean,
     )
 
     private var builtLayout: Layout? = null
@@ -113,6 +123,19 @@ class StickerImeService : InputMethodService() {
 
     /** New words typed in this field may be learned ([allowsLearning]). */
     private var learning = false
+
+    /** Recent copies, in memory only (docs/KEYBOARD.md, Clipboard history); empty while the setting is off. */
+    private val clipboard = ClipboardHistory { System.currentTimeMillis() }
+
+    /** Listening to the clipboard: only while Clipboard history is on. */
+    private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+
+    /** The cursor as the field last reported it (positions only), to check whether the field is empty. */
+    private var selStart = -1
+    private var selEnd = -1
+
+    /** Between `onStartInputView` and `onFinishInputView`: the field is read only while the keyboard shows. */
+    private var inputViewShown = false
 
     /** Last result of a sticker tap (tests read it). */
     @VisibleForTesting
@@ -208,6 +231,7 @@ class StickerImeService : InputMethodService() {
             numberRow = settings.numberRow,
             toolbar = settings.toolbar,
             topRow = layoutOf(settings).topRow,
+            clipboardButton = settings.clipboardHistory,
         )
         this.panel = panel
         this.typing = typing
@@ -227,10 +251,14 @@ class StickerImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        inputViewShown = true
         val container = (application as App).container
         val dark = KeyboardPalette.of(this, savedTheme()).dark
-        val layout = layoutOf(savedSettings())
+        val settings = savedSettings()
+        val layout = layoutOf(settings)
         if (builtDark != null && (dark != builtDark || layout != builtLayout)) setInputView(onCreateInputView())
+        typing?.closeClipboard()
+        listenToClipboard(settings.clipboardHistory)
         info?.let(FieldTypesLog::log)
         password = info != null && isPasswordField(info.inputType)
         if (restarting) composer.reset() else composer.newField(atStart = info?.initialSelStart == 0)
@@ -248,6 +276,11 @@ class StickerImeService : InputMethodService() {
         }
         show(start.view)
         updateAutoCaps()
+        selStart = info?.initialSelStart ?: -1
+        selEnd = info?.initialSelEnd ?: -1
+        // The keyboard may start after a copy it never heard: read the clipboard once per field.
+        if (clipListener != null) readClip()
+        refreshClip()
         val model = model ?: return
         panel?.render(model.state.value, password)
     }
@@ -276,12 +309,18 @@ class StickerImeService : InputMethodService() {
                 refreshStrip()
             }
         }
+        selStart = newSelStart
+        selEnd = newSelEnd
+        refreshClip()
         updateAutoCaps()
     }
 
     /** Shows letters or stickers. The hidden one stays laid out (INVISIBLE) so the height never jumps. */
     private fun show(target: KeyboardView) {
-        if (target == KeyboardView.STICKERS) finishWord()
+        if (target == KeyboardView.STICKERS) {
+            finishWord()
+            typing?.closeClipboard()
+        }
         view = target
         typing?.visibility = if (target == KeyboardView.LETTERS) View.VISIBLE else View.INVISIBLE
         panel?.visibility = if (target == KeyboardView.STICKERS) View.VISIBLE else View.INVISIBLE
@@ -303,6 +342,7 @@ class StickerImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        inputViewShown = false
         finishWord()
         super.onFinishInputView(finishingInput)
         panel?.clearHint()
@@ -313,6 +353,7 @@ class StickerImeService : InputMethodService() {
     override fun onEvaluateFullscreenMode(): Boolean = false
 
     override fun onDestroy() {
+        listenToClipboard(false)
         scope?.cancel()
         scope = null
         loader?.cancel()
@@ -388,6 +429,97 @@ class StickerImeService : InputMethodService() {
     }
 
     private fun showPicker() = openPicker()
+
+    /**
+     * Starts or stops listening to the clipboard as Clipboard history says. Off: no listener, no reads, and every
+     * copy held is forgotten.
+     */
+    private fun listenToClipboard(on: Boolean) {
+        val manager = getSystemService(ClipboardManager::class.java) ?: return
+        if (on == (clipListener != null)) return
+        if (on) {
+            val listener = ClipboardManager.OnPrimaryClipChangedListener(::onClipChanged)
+            clipListener = listener
+            manager.addPrimaryClipChangedListener(listener)
+        } else {
+            clipListener?.let(manager::removePrimaryClipChangedListener)
+            clipListener = null
+            clipboard.clear()
+            typing?.showClip(null)
+            typing?.closeClipboard()
+        }
+    }
+
+    /** The clipboard changed (the phone fires this two or three times per copy, also while the keyboard is hidden). */
+    private fun onClipChanged() {
+        if (!savedSettings().clipboardHistory) return listenToClipboard(false)
+        readClip()
+        refreshClip()
+        val typing = typing ?: return
+        if (typing.clipboardOpen) typing.openClipboard(clipboard.recent(), System.currentTimeMillis())
+    }
+
+    /**
+     * Hands the current clip to [clipboard]: text only from text clips (any `text/` type; the item's text, so a clip
+     * that is only a link to a text file is not opened), its timestamp, whether the system marked it sensitive
+     * (Android 13+), and whether it is this keyboard's own sticker copy (a URI from this app's file provider, which
+     * only the sticker fallback puts on the clipboard). No clip yet counts as text with none, so it changes nothing.
+     */
+    private fun readClip() {
+        val manager = getSystemService(ClipboardManager::class.java) ?: return
+        val clip = runCatching { manager.primaryClip }.getOrNull()
+        val description = clip?.description
+        if (clip == null || description == null || clip.itemCount == 0) {
+            clipboard.copied(null, 0, isText = true, isSensitive = false, isOwnWrite = false)
+            return
+        }
+        val item = clip.getItemAt(0)
+        val isText = description.hasMimeType("text/*")
+        val sensitive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+        clipboard.copied(
+            text = if (isText) item.text?.toString() else null,
+            copiedAt = description.timestamp,
+            isText = isText,
+            isSensitive = sensitive,
+            isOwnWrite = item.uri?.authority == fileProviderAuthority(this),
+        )
+    }
+
+    /**
+     * Shows the newest copy as a chip while the field is empty. Empty is told from the cursor when it can be, else
+     * by reading at most one character before and one after it; only while the keyboard shows and there is a copy to
+     * offer, and in any field with an input type (password fields too: the dots chip pastes a copied password).
+     * Nothing read is kept. Hidden, nothing is read and no chip is offered; the next field start checks again.
+     */
+    private fun refreshClip() {
+        val typing = typing ?: return
+        val info = currentInputEditorInfo
+        val ic = currentInputConnection
+        val empty = inputViewShown && clipListener != null && info != null &&
+            info.inputType != InputType.TYPE_NULL && clipboard.hasCopies() &&
+            fieldIsEmpty(selStart, selEnd, { ic?.getTextBeforeCursor(1, 0) }, { ic?.getTextAfterCursor(1, 0) })
+        clipboard.fieldEmpty(empty)
+        typing.showClip(clipboard.offers().firstOrNull())
+    }
+
+    /**
+     * Pastes [clip] as text (a sensitive one is then gone). Returns false when it has gone since (expired, replaced,
+     * or the clock changed): the chip and the panel are refreshed and nothing is pasted.
+     */
+    private fun paste(clip: Clip): Boolean {
+        val text = clipboard.use(clip)
+        if (text == null) {
+            refreshClip()
+            typing?.takeIf { it.clipboardOpen }?.openClipboard(clipboard.recent(), System.currentTimeMillis())
+            return false
+        }
+        finishWord()
+        cursorMovedElsewhere()
+        currentInputConnection?.commitText(text, 1)
+        refreshClip()
+        return true
+    }
 
     /** Opens the system keyboard list; tests swap it so no system dialog covers the test screen. */
     @VisibleForTesting
@@ -485,6 +617,13 @@ class StickerImeService : InputMethodService() {
             updateAutoCaps()
         }
 
+        override fun onClipboard() {
+            finishWord()
+            typing?.openClipboard(clipboard.recent(), System.currentTimeMillis())
+        }
+
+        override fun onPasteClip(clip: Clip): Boolean = paste(clip)
+
         override fun onSettings() {
             finishWord()
             startActivity(
@@ -504,8 +643,14 @@ class StickerImeService : InputMethodService() {
 
     private fun savedTheme(): ThemeMode = runBlocking { (application as App).container.themeStore.theme.first() }
 
-    private fun layoutOf(s: KeyboardSettings) =
-        Layout(s.numberRow, s.height, s.toolbar, topRow = s.toolbar || s.showsSuggestions)
+    /** The top row also holds the clipboard chip: Clipboard history keeps it with Toolbar and Suggestions off. */
+    private fun layoutOf(s: KeyboardSettings) = Layout(
+        s.numberRow,
+        s.height,
+        s.toolbar,
+        topRow = s.toolbar || s.showsSuggestions || s.clipboardHistory,
+        clipboard = s.clipboardHistory,
+    )
 
     /**
      * Updates the suggestion strip for the word being typed. The lookup (several ms on a mid-range phone) runs off
@@ -605,6 +750,18 @@ class StickerImeService : InputMethodService() {
 
         @VisibleForTesting
         internal val StickerImeService.inserterForTest: StickerInserter? get() = inserter
+
+        /** Whether the keyboard listens to the clipboard now (Clipboard history on). */
+        @VisibleForTesting
+        internal val StickerImeService.listensToClipboardForTest: Boolean get() = clipListener != null
+
+        /** Forgets every copy the keyboard holds, so a test leaves nothing behind. Main thread. */
+        @VisibleForTesting
+        internal fun StickerImeService.clearClipboardHistoryForTest() {
+            clipboard.clear()
+            typing?.showClip(null)
+            typing?.closeClipboard()
+        }
 
         /** Rebuilds the panel, so it reads a library the test just swapped in. Main thread. */
         @VisibleForTesting

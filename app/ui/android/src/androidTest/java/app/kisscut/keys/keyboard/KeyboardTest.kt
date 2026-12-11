@@ -1,5 +1,10 @@
 package app.kisscut.keys.keyboard
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -16,7 +21,9 @@ import app.kisscut.keys.debug.SeedData
 import app.kisscut.keys.settings.KeyboardHeight
 import app.kisscut.keys.settings.KeyboardSettings
 import app.kisscut.keys.settings.KeyboardSettingsStore
+import app.kisscut.keys.keyboard.StickerImeService.Companion.clearClipboardHistoryForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.inserterForTest
+import app.kisscut.keys.keyboard.StickerImeService.Companion.listensToClipboardForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.loadedForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.panelForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.spellerKnowsForTest
@@ -32,6 +39,7 @@ import app.kisscut.keys.shared.db.buildStickerDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +65,9 @@ class KeyboardTest {
     private lateinit var container: AppContainer
     private lateinit var scenario: ActivityScenario<ImeTestActivity>
     private val keyboardSettings = MemoryKeyboardSettings()
+
+    /** This test put clips on the phone's clipboard: [tearDown] clears it and the keyboard's history. */
+    private var wroteClipboard = false
 
     private lateinit var reactions: Sticker
     private lateinit var cat: Sticker
@@ -88,6 +99,7 @@ class KeyboardTest {
 
     @After
     fun tearDown() {
+        if (wroteClipboard) clearClipboard()
         scenario.close()
         app.container = realContainer
         db.close()
@@ -505,15 +517,27 @@ class KeyboardTest {
         keyboardSettings.settings.value = KeyboardSettings(toolbar = true)
         waitFor { container.keyboardSettings.value.takeIf { it.toolbar } }
         onMain { service().rebuildForTest() }
-        waitFor { onMain { service().typingForTest?.findViewWithTag<View>(KeyboardTags.TOOLBAR_SWITCH) } }
+        val toolbar = waitFor {
+            onMain { service().typingForTest?.findViewWithTag<android.view.ViewGroup>(KeyboardTags.TOOLBAR) }
+        }
+        // No Switch keyboard button any more (M7.4): hold Space does that.
+        val switchLabel = app.getString(R.string.kb_switch_keyboard)
+        val labels = onMain { (0 until toolbar.childCount).map { toolbar.getChildAt(it).contentDescription } }
+        assertFalse(switchLabel in labels, labels.toString())
         // The sticker key moved up to the toolbar, and the letters kept their height.
         assertNull(onMain { service().typingForTest?.findViewWithTag<View>(KeyboardTags.STICKERS) })
         val keyAfter = settledKeyHeight()
         assertTrue(kotlin.math.abs(keyAfter - keyBefore) <= 2, "$keyBefore -> $keyAfter")
 
+        // The keyboard list is still one action away on the space bar.
         var opened = 0
         onMain { service().openPicker = { opened++ } }
-        click(KeyboardTags.TOOLBAR_SWITCH, inTyping = true)
+        val space = waitFor { onMain { service().typingForTest?.findViewWithTag<View>(KeyboardTags.SPACE) } }
+        onMain {
+            val info = android.view.accessibility.AccessibilityNodeInfo.obtain()
+            space.onInitializeAccessibilityNodeInfo(info)
+            space.performAccessibilityAction(info.actionList.first { it.label == switchLabel }.id, null)
+        }
         waitFor { onMain { opened.takeIf { it == 1 } } }
 
         // One button for stickers and emoji: it opens the panel on the tab used last.
@@ -524,6 +548,122 @@ class KeyboardTest {
         click(KeyboardTags.TOOLBAR_STICKERS, inTyping = true)
         val grid = waitFor { onMain { service().panelForTest?.findViewWithTag<View>(KeyboardTags.GRID_EMOJI) } }
         waitFor { onMain { grid.isShown.takeIf { it } } }
+    }
+
+    @Test
+    fun aCopyShowsAsAChipInAnEmptyFieldAndPastesOnTap() {
+        withClipboardHistory()
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("hello there")
+        val chip = waitFor { chipWith(app.getString(R.string.kb_clip_paste, "hello there")) }
+        onMain { chip.performClick() }
+        waitFor { scenarioText { it.plain }.takeIf { t -> t == "hello there" } }
+        // The field has text now: no chip.
+        waitFor { onMain { shownChip() == null }.takeIf { it } }
+    }
+
+    @Test
+    fun theChipGoesWhileTypingAndComesBackAfterDeletingEverything() {
+        withClipboardHistory()
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("abc")
+        val label = app.getString(R.string.kb_clip_paste, "abc")
+        waitFor { chipWith(label) }
+        type(listOf("h", "i").map(::keyTag))
+        waitFor { scenarioText { it.plain }.takeIf { t -> t == "hi" } }
+        waitFor { onMain { shownChip() == null }.takeIf { it } }
+        click(KeyboardTags.KEY_BACKSPACE, inTyping = true)
+        waitFor { scenarioText { it.plain }.takeIf { t -> t == "h" } }
+        assertNull(onMain { shownChip() }, "a draft gets no chip")
+        click(KeyboardTags.KEY_BACKSPACE, inTyping = true)
+        waitFor { scenarioText { it.plain }.takeIf { t -> t.isEmpty() } }
+        waitFor { chipWith(label) }
+    }
+
+    @Test
+    fun aSensitiveCopyShowsDotsAndIsGoneAfterOnePaste() {
+        assumeTrue("EXTRA_IS_SENSITIVE is Android 13+", Build.VERSION.SDK_INT >= 33)
+        withClipboardHistory()
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("hunter2", sensitive = true)
+        val chip = waitFor { chipWith(app.getString(R.string.kb_clip_paste_sensitive)) }
+        assertTrue(onMain { containsText(chip, "\u2022".repeat(8)) }, "shown as dots")
+        assertFalse(onMain { containsText(chip, "hunter2") })
+        onMain { chip.performClick() }
+        waitFor { scenarioText { it.plain }.takeIf { t -> t == "hunter2" } }
+        // Emptied again, the password is not offered: it was used up and never entered the history. Older copies
+        // (earlier tests, the phone's own clipboard) may show instead.
+        scenario.onActivity { it.plain.setText("") }
+        Thread.sleep(1_000)
+        val after = onMain { shownChip() }
+        if (after != null) {
+            assertFalse(onMain { after.contentDescription == app.getString(R.string.kb_clip_paste_sensitive) })
+            assertFalse(onMain { containsText(after, "\u2022".repeat(8)) })
+        }
+    }
+
+    @Test
+    fun thePanelListsCopiesPastesTheTappedOneAndShowsPasted() {
+        withClipboardHistory(toolbar = true)
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("first copy")
+        waitFor { chipWith(app.getString(R.string.kb_clip_paste, "first copy")) }
+        copyText("second copy")
+        waitFor { chipWith(app.getString(R.string.kb_clip_paste, "second copy")) }
+
+        click(KeyboardTags.TOOLBAR_CLIPBOARD, inTyping = true)
+        val newest = waitFor { onMain { shownInTyping(KeyboardTags.clipRow(0)) } }
+        val older = waitFor { onMain { shownInTyping(KeyboardTags.clipRow(1)) } }
+        assertEquals(app.getString(R.string.kb_clip_paste, "second copy"), onMain { newest.contentDescription })
+        assertEquals(app.getString(R.string.kb_clip_paste, "first copy"), onMain { older.contentDescription })
+        assertNull(onMain { shownInTyping(KeyboardTags.key("q")) }, "the panel takes the letters' place")
+
+        onMain { older.performClick() }
+        waitFor { scenarioText { it.plain }.takeIf { t -> t == "first copy" } }
+        val pasted = app.getString(R.string.kb_clip_pasted)
+        assertTrue(onMain { containsShownText(older, pasted) })
+        waitFor(timeoutMs = 5_000) { onMain { containsShownText(older, pasted) }.takeIf { !it } }
+
+        click(KeyboardTags.CLIP_LETTERS, inTyping = true)
+        waitFor { onMain { shownInTyping(KeyboardTags.key("q")) } }
+    }
+
+    @Test
+    fun theKeyboardsOwnStickerCopyNeverShowsOrEndsTheHeldPassword() {
+        // Only a sensitive copy shows whether the sticker copy counted as someone else's copy: a newer non-text
+        // copy would end it, the keyboard's own write must not.
+        assumeTrue("EXTRA_IS_SENSITIVE is Android 13+", Build.VERSION.SDK_INT >= 33)
+        withClipboardHistory()
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("hunter2", sensitive = true)
+        val sensitive = app.getString(R.string.kb_clip_paste_sensitive)
+        waitFor { chipWith(sensitive) }
+
+        click(KeyboardTags.STICKERS, inTyping = true)
+        tab(KeyboardTags.collection(reactionsId))
+        tapSticker(reactions)
+        waitFor { service().lastOutcome?.takeIf { it == InsertOutcome.COPIED } }
+        click(KeyboardTags.LETTERS)
+        Thread.sleep(1_000)
+        assertTrue(onMain { chipWith(sensitive) != null }, "the sticker copy is the keyboard's own write")
+    }
+
+    @Test
+    fun withClipboardHistoryOffNothingShowsAndNothingListens() {
+        keyboardSettings.settings.value = KeyboardSettings(toolbar = true)
+        waitFor { container.keyboardSettings.value.takeIf { it.toolbar } }
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("not for the keyboard")
+        Thread.sleep(1_000)
+        assertFalse(onMain { service().listensToClipboardForTest })
+        assertNull(onMain { shownChip() })
+        assertNull(onMain { service().typingForTest?.findViewWithTag<View>(KeyboardTags.TOOLBAR_CLIPBOARD) })
     }
 
     @Test
@@ -722,6 +862,57 @@ class KeyboardTest {
             }
         }
         dispatch(down, android.view.MotionEvent.ACTION_UP, keys.last().first, keys.last().second)
+    }
+
+    /** Turns Clipboard history on (in memory) before the next field opens. */
+    private fun withClipboardHistory(toolbar: Boolean = false) {
+        keyboardSettings.settings.value = KeyboardSettings(clipboardHistory = true, toolbar = toolbar)
+        waitFor { container.keyboardSettings.value.takeIf { it.clipboardHistory && it.toolbar == toolbar } }
+    }
+
+    /** Puts [text] on the clipboard from the test screen, marked sensitive if asked (Android 13+). */
+    private fun copyText(text: String, sensitive: Boolean = false) = scenario.onActivity {
+        wroteClipboard = true
+        val clip = ClipData.newPlainText("test", text)
+        if (sensitive && Build.VERSION.SDK_INT >= 33) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        it.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+    }
+
+    /**
+     * Empties the phone's clipboard (what was on it before the test is gone either way) and the keyboard's history,
+     * so no test copy, the password one included, stays behind.
+     */
+    private fun clearClipboard() {
+        scenario.onActivity {
+            val manager = it.getSystemService(ClipboardManager::class.java)
+            if (Build.VERSION.SDK_INT >= 28) {
+                manager.clearPrimaryClip()
+            } else {
+                manager.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+        }
+        onMain { StickerImeService.active?.get()?.clearClipboardHistoryForTest() }
+    }
+
+    /** The view tagged [tag] in the letters view, if it is on screen. Main thread. */
+    private fun shownInTyping(tag: String): View? =
+        service().typingForTest?.findViewWithTag<View>(tag)?.takeIf { it.isShown }
+
+    /** The clipboard chip on screen (toolbar or strip), or null. Main thread. */
+    private fun shownChip(): View? = shownInTyping(KeyboardTags.CLIP_CHIP)
+
+    /** The chip once it reads [description] for TalkBack, or null. */
+    private fun chipWith(description: String): View? =
+        onMain { shownChip()?.takeIf { it.contentDescription == description } }
+
+    private fun containsShownText(view: View, text: String): Boolean = view.isShown && when (view) {
+        is android.widget.TextView -> view.text.toString() == text
+        is android.view.ViewGroup -> (0 until view.childCount).any { containsShownText(view.getChildAt(it), text) }
+        else -> false
     }
 
     private fun keyTag(k: String) = if (k.length == 1) KeyboardTags.key(k) else k

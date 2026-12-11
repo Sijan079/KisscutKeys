@@ -61,7 +61,15 @@ object KeyboardTags {
     const val TOOLBAR = "toolbar"
     const val TOOLBAR_STICKERS = "toolbar:stickers"
     const val TOOLBAR_SETTINGS = "toolbar:settings"
-    const val TOOLBAR_SWITCH = "toolbar:switch"
+    const val TOOLBAR_CLIPBOARD = "toolbar:clipboard"
+
+    // Clipboard history: the newest-copy chip (toolbar or strip) and the clipboard panel
+    const val CLIP_CHIP = "clip:chip"
+    const val CLIP_LIST = "clip:list"
+    const val CLIP_EMPTY = "clip:empty"
+    fun clipRow(index: Int) = "clip:row:$index"
+    const val CLIP_LETTERS = "clip:letters"
+    const val CLIP_BACKSPACE = "clip:backspace"
 
     // Suggestion strip, slots 0 to 2 left to right
     const val STRIP = "strip"

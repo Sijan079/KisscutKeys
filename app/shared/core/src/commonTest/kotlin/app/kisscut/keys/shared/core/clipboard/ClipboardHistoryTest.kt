@@ -10,7 +10,7 @@ class ClipboardHistoryTest {
     private val t0 = 1_800_000_000_000L
     private val hour = ClipboardHistory.MAX_AGE_MS
     private var now = t0
-    private val history = ClipboardHistory { now }.apply { fieldOpened() }
+    private val history = ClipboardHistory { now }.apply { fieldEmpty(true) }
 
     /** A clipboard event; the copy's time defaults to the clock, moved on by 1 ms first so each copy is new. */
     private fun copy(
@@ -252,26 +252,55 @@ class ClipboardHistoryTest {
     }
 
     @Test
-    fun chipsShowOnlyUntilTheFirstKeyInAField() {
+    fun theChipShowsOnlyWhileTheFieldIsEmpty() {
         copy("a")
-        history.keyPressed()
+        history.fieldEmpty(false)
         assertEquals(emptyList(), history.offers())
         copy("b")
         assertEquals(emptyList(), history.offers())
-        history.fieldOpened()
+        history.fieldEmpty(true)
         assertEquals(listOf("b", "a"), texts())
-        history.keyPressed()
-        history.keyPressed()
+        history.fieldEmpty(false)
+        history.fieldEmpty(false)
         assertEquals(emptyList(), history.offers())
+        // The user deleted everything: the chip is back.
+        history.fieldEmpty(true)
+        assertEquals(listOf("b", "a"), texts())
     }
 
     @Test
-    fun nothingIsOfferedBeforeAFieldOpens() {
+    fun nothingIsOfferedBeforeAFieldIsEmpty() {
         val fresh = ClipboardHistory { now }
         fresh.copied("a", t0, isText = true, isSensitive = false, isOwnWrite = false)
         assertEquals(emptyList(), fresh.offers())
-        fresh.fieldOpened()
+        fresh.fieldEmpty(true)
         assertEquals(listOf("a"), fresh.offers().map { it.text })
+    }
+
+    @Test
+    fun recentListsNormalCopiesWhateverTheFieldHoldsButNeverTheSensitiveOne() {
+        copy("a")
+        copy("b")
+        copy("hunter2", sensitive = true)
+        history.fieldEmpty(false)
+        assertEquals(listOf("b", "a"), history.recent().map { it.text })
+        assertTrue(history.recent().none { it.isSensitive })
+        now += hour
+        assertEquals(emptyList(), history.recent())
+    }
+
+    @Test
+    fun hasCopiesIgnoresTheFieldAndCountsTheSensitiveCopy() {
+        history.fieldEmpty(false)
+        assertFalse(history.hasCopies())
+        copy("hunter2", t0, sensitive = true)
+        assertTrue(history.hasCopies())
+        assertEquals("hunter2", history.use(Clip("hunter2", t0, isSensitive = true)))
+        assertFalse(history.hasCopies())
+        copy("a")
+        assertTrue(history.hasCopies())
+        now += hour + 1
+        assertFalse(history.hasCopies())
     }
 
     @Test

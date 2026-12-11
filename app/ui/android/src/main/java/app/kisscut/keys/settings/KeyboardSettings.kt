@@ -41,7 +41,7 @@ data class KeyboardSettings(
     val numberRow: Boolean = false,
     val height: KeyboardHeight = KeyboardHeight.NORMAL,
 
-    /** A row above the letters with Stickers, Emoji, Settings and Switch keyboard. */
+    /** A row above the letters with Stickers and emoji, the clipboard chip and button, and Settings. */
     val toolbar: Boolean = false,
 
     /** Fix the word on space or punctuation. Off until a Tagalog list lands, so Taglish isn't "fixed". */
@@ -58,6 +58,12 @@ data class KeyboardSettings(
 
     /** How thick the swipe trail is; read when a swipe starts. */
     val trail: TrailThickness = TrailThickness.MEDIUM,
+
+    /**
+     * Recent copies as a chip in an empty field and a clipboard panel (docs/KEYBOARD.md, Clipboard history). Off by
+     * default; off means the keyboard never reads the clipboard and forgets every copy it held.
+     */
+    val clipboardHistory: Boolean = false,
 ) {
     /** Autocorrect on forces suggestions on, whatever their own switch says (user's call, 2026-11-25). */
     val showsSuggestions: Boolean get() = autocorrect || suggestions
@@ -85,6 +91,7 @@ class DataStoreKeyboardSettingsStore(context: Context) : KeyboardSettingsStore {
             learnWords = it[LEARN_WORDS] ?: defaults.learnWords,
             swipe = it[SWIPE] ?: defaults.swipe,
             trail = TrailThickness.of(it[TRAIL]),
+            clipboardHistory = it[CLIPBOARD_HISTORY] ?: defaults.clipboardHistory,
         )
     }
 
@@ -100,6 +107,7 @@ class DataStoreKeyboardSettingsStore(context: Context) : KeyboardSettingsStore {
             it[LEARN_WORDS] = settings.learnWords
             it[SWIPE] = settings.swipe
             it[TRAIL] = settings.trail.key
+            it[CLIPBOARD_HISTORY] = settings.clipboardHistory
         }
     }
 
@@ -114,5 +122,6 @@ class DataStoreKeyboardSettingsStore(context: Context) : KeyboardSettingsStore {
         val LEARN_WORDS = booleanPreferencesKey("kb_learn_words")
         val SWIPE = booleanPreferencesKey("kb_swipe")
         val TRAIL = stringPreferencesKey("kb_swipe_trail")
+        val CLIPBOARD_HISTORY = booleanPreferencesKey("kb_clipboard_history")
     }
 }

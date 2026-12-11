@@ -14,7 +14,7 @@ data class Clip(val text: String, val copiedAt: Long, val isSensitive: Boolean) 
 /**
  * Recent copies offered as chips in the strip (docs/KEYBOARD.md, Clipboard history). Kept in memory only: nothing
  * here is ever written anywhere, and the keyboard's process ending forgets it all. Pure: the keyboard feeds it
- * clipboard events ([copied]) and field events ([fieldOpened], [keyPressed]); [now] is the wall clock.
+ * clipboard events ([copied]) and whether the open field is empty ([fieldEmpty]); [now] is the wall clock.
  *
  * - Text only. A copy with no text yet (the phone fires one such event per copy), blank text and the keyboard's
  *   own clipboard writes (the sticker fallback) are ignored and change nothing, not even the held sensitive copy. A
@@ -35,14 +35,15 @@ data class Clip(val text: String, val copiedAt: Long, val isSensitive: Boolean) 
  *   one use, when a newer copy is copied (text or not), after one hour, or on [clear]. Matching text works both
  *   ways: a sensitive copy takes the same text out of the history, and a normal copy of the held sensitive one's
  *   text counts as sensitive too, so it stays the held copy and never enters the history.
- * - Chips are offered only while the field is untouched: from [fieldOpened] until the first [keyPressed] there (not
- *   "the field is empty": drafts exist). Before any field opens, nothing is offered.
+ * - The chip is offered only while the open field is empty ([fieldEmpty], set by the keyboard), also after the user
+ *   deletes everything; a field with a draft gets none. Before the keyboard first says a field is empty, nothing is
+ *   offered. The clipboard panel lists the normal copies whatever the field holds ([recent]).
  */
 class ClipboardHistory(private val now: () -> Long) {
     /** Newest first. */
     private val clips = ArrayList<Clip>()
     private var sensitive: Clip? = null
-    private var untouched = false
+    private var empty = false
 
     /** The last clip heard, as its raw timestamp and text hash, to know a repeat; null before the first. */
     private var lastHeard: Pair<Long, Int>? = null
@@ -78,21 +79,28 @@ class ClipboardHistory(private val now: () -> Long) {
         while (clips.size > MAX_CLIPS) clips.removeAt(clips.lastIndex)
     }
 
-    /** A field opened: chips show until the first key press in it. */
-    fun fieldOpened() {
-        untouched = true
+    /** Whether the open field is empty now (the keyboard checks at field start and after every change). */
+    fun fieldEmpty(isEmpty: Boolean) {
+        empty = isEmpty
     }
 
-    /** A key was pressed in the open field: no more chips until the next field opens. */
-    fun keyPressed() {
-        untouched = false
-    }
-
-    /** What the strip offers now: nothing once the field was touched, else the sensitive copy first, then newest. */
+    /** What the chip offers now: nothing unless the field is empty, else the sensitive copy first, then newest. */
     fun offers(): List<Clip> {
         prune()
-        if (!untouched) return emptyList()
+        if (!empty) return emptyList()
         return listOfNotNull(sensitive) + clips
+    }
+
+    /** Whether any copy is held, sensitive or not, whatever the field holds; the field is checked only then. */
+    fun hasCopies(): Boolean {
+        prune()
+        return sensitive != null || clips.isNotEmpty()
+    }
+
+    /** The clipboard panel's list: normal copies newest first, whatever the field holds; never the sensitive one. */
+    fun recent(): List<Clip> {
+        prune()
+        return clips.toList()
     }
 
     /**

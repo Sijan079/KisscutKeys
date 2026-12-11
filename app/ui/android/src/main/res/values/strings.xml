@@ -179,6 +179,14 @@
     <string name="kb_switch_keyboard">Switch keyboard</string>
     <string name="kb_keyboard_settings">Keyboard settings</string>
     <string name="kb_suggestion_keep">Keep %1$s</string>
+    <!-- Clipboard history (docs/KEYBOARD.md, Clipboard history). -->
+    <string name="kb_clipboard">Clipboard</string>
+    <string name="kb_clip_paste">Paste %1$s</string>
+    <string name="kb_clip_paste_sensitive">Paste copied password</string>
+    <string name="kb_clip_empty">Nothing copied</string>
+    <string name="kb_clip_pasted">Pasted</string>
+    <!-- A copy's age in the clipboard panel, in whole minutes: "1m", "18m". -->
+    <string name="kb_clip_age">%1$dm</string>
     <string name="kb_backspace">Backspace</string>
     <string name="kb_empty_library_title">No stickers yet</string>
     <string name="kb_empty_library_body">Share an image to the Stickers app to save it, then send it from here.</string>

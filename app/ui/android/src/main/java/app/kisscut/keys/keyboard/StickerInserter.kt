@@ -51,7 +51,7 @@ class StickerInserter(
     private val originalOf: (Sticker) -> File?,
     private val markUsed: suspend (Long) -> Unit,
 ) {
-    private val authority = "${context.packageName}.fileprovider"
+    private val authority = fileProviderAuthority(context)
     private val sendDir = File(context.cacheDir, SEND_DIR)
     private val label = context.getString(R.string.cd_sticker)
 
@@ -167,3 +167,6 @@ class StickerInserter(
         const val MAX_CONVERT_PIXELS = 4096L * 4096L
     }
 }
+
+/** This app's `FileProvider` authority (manifest). Only sticker copies go on the clipboard through it. */
+internal fun fileProviderAuthority(context: Context): String = "${context.packageName}.fileprovider"
