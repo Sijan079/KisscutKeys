@@ -63,7 +63,7 @@ Start with manual DI: a small `AppContainer` built in `Application.onCreate`, al
 | Settings | DataStore (preferences) |
 | UI | Jetpack Compose (Material 3), Navigation Compose |
 | Images in Compose | Coil 3, with GIF and animated WebP decoders (`coil` for the keyboard's ImageViews) |
-| Keyboard | AndroidX Core (commit content, FileProvider), RecyclerView |
+| Keyboard | AndroidX Core (commit content, FileProvider), RecyclerView, AndroidX Autofill (inline suggestion chip style, M7.5; approved by the user 2026-12-11) |
 | Async | kotlinx.coroutines |
 | Serialization | kotlinx.serialization (manifest JSON) |
 | Tests | kotlin.test, JUnit4, Turbine (Flow), AndroidX Test, Compose UI test |

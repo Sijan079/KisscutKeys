@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sticker keyboard (docs/KEYBOARD.md). Offers a way to switch back, as Android requires. -->
+<!-- Sticker keyboard (docs/KEYBOARD.md). Offers a way to switch back, as Android requires.
+     Takes password managers' inline suggestions (M7.5); ignored before Android 11. -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:settingsActivity="app.kisscut.keys.MainActivity"
-    android:supportsSwitchingToNextInputMethod="true" />
+    android:supportsInlineSuggestions="true"
+    android:supportsSwitchingToNextInputMethod="true"
+    tools:targetApi="r" />
