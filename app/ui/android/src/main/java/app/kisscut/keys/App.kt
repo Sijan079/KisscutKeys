@@ -27,6 +27,10 @@ import app.kisscut.keys.shared.core.StickerImporter
 import app.kisscut.keys.shared.core.StickerRepository
 import app.kisscut.keys.shared.core.pack.PackExporter
 import app.kisscut.keys.shared.core.pack.PackImporter
+import app.kisscut.keys.shared.core.tags.AutoTagger
+import app.kisscut.keys.shared.core.tags.TagRepository
+import app.kisscut.keys.tags.LiteRtTagger
+import android.util.Log
 import app.kisscut.keys.shared.core.words.DiskLearnedWordsFile
 import app.kisscut.keys.shared.core.words.LearnedWordsRepository
 import app.kisscut.keys.shared.db.Sticker
@@ -48,6 +52,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.startAutoTagging()
     }
 }
 
@@ -79,6 +84,16 @@ class AppContainer(
         StickerImporter(stickers, fileStore, AndroidThumbnailer(), AndroidStillConverter())
     }
     val libraryBackend: LibraryBackend by lazy { AppLibraryBackend(stickers, collections) }
+
+    /** Sticker tags and search (M8). */
+    val tags: TagRepository by lazy { TagRepository(database) }
+
+    /** Tags new and existing stickers in the background with the on-device model; runs for the process lifetime. */
+    fun startAutoTagging() {
+        val tagger = LiteRtTagger(appContext, ::originalOf)
+        AutoTagger(tags, tagger) { sticker, e -> Log.w("AutoTagger", "sticker ${sticker.id} not tagged", e) }
+            .start(scope)
+    }
     val keyboardStatus: AndroidKeyboardStatus by lazy { AndroidKeyboardStatus(appContext) }
     val setupStore: SetupStore by lazy { DataStoreSetupStore(appContext) }
     val themeStore: ThemeStore by lazy { DataStoreThemeStore(appContext) }

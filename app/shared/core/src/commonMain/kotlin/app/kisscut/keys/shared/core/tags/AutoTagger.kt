@@ -13,7 +13,10 @@ interface StickerTagger {
     /** Bumped when the model or tag list changes; stickers tagged by an older version are tagged again. */
     val version: Int
 
-    /** Best tags for [sticker], or null when its image cannot be read (it is then skipped for this version). */
+    /**
+     * Best tags for [sticker], or null when its image cannot be read (it is then skipped for this version).
+     * Throws when the tagger itself cannot work; [AutoTagger] then stops.
+     */
     suspend fun tag(sticker: Sticker): List<TagScore>?
 }
 
@@ -34,6 +37,11 @@ class AutoTagger(
         }
     }
 
+    /**
+     * A sticker whose image cannot be read (null) is marked with no tags, so it is not retried in a loop.
+     * An exception means the tagger itself is broken (say, the model failed to load): tagging stops and nothing is
+     * marked, so every sticker is tagged once a working model ships.
+     */
     private suspend fun tagOne(sticker: Sticker) {
         val scores = try {
             tagger.tag(sticker)
@@ -41,9 +49,8 @@ class AutoTagger(
             throw e
         } catch (e: Exception) {
             onError(sticker, e)
-            null
+            throw CancellationException("tagger failed").apply { initCause(e) }
         }
-        // Unreadable or failed stickers are still marked, so they are not retried in a loop.
         repository.applyAutoTags(sticker.id, scores.orEmpty(), tagger.version)
     }
 

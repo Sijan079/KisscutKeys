@@ -130,16 +130,29 @@ class TagRepositoryTest {
 
     @Test
     fun autoTaggerMarksUnreadableStickersSoTheyAreNotRetried() = runTest {
-        val s = sticker("broken")
-        val tagger = FakeTagger(version = 1) { error("cannot decode") }
-        val errors = mutableListOf<String>()
-        val job = AutoTagger(tags, tagger) { sticker, _ -> errors += sticker.hash }.start(this)
+        val s = sticker("unreadable")
+        val tagger = FakeTagger(version = 1) { null }
+        val job = AutoTagger(tags, tagger).start(this)
 
         waitUntilTagged(1)
         job.cancel()
 
-        assertEquals(listOf("broken"), errors)
         assertEquals(emptyList(), visible(s.id))
+        assertEquals(listOf("unreadable"), tagger.seen)
+    }
+
+    @Test
+    fun autoTaggerStopsWithoutMarkingWhenTheTaggerIsBroken() = runTest {
+        val a = sticker("a")
+        sticker("b")
+        val tagger = FakeTagger(version = 1) { error("model failed to load") }
+        val errors = mutableListOf<String>()
+        val job = AutoTagger(tags, tagger) { sticker, _ -> errors += sticker.hash }.start(this)
+
+        job.join()
+
+        assertEquals(1, errors.size)
+        assertEquals(setOf(a.id, a.id + 1), tags.observeUntagged(1, 10).first().map { it.id }.toSet())
     }
 
     private suspend fun waitUntilTagged(version: Int) = withContext(Dispatchers.Default) {

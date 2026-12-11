@@ -24,6 +24,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // The tagging model is memory-mapped by LiteRT, which needs it stored uncompressed (M8).
+    androidResources {
+        noCompress += listOf("tflite")
+    }
 }
 
 dependencies {
