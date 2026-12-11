@@ -101,6 +101,15 @@ Which words usually follow which, so suggestions and corrections can use the pre
 - Tapping a guess puts it in with a space (`Composer.next`) and makes it the word before, so guesses follow each other ("thank" gives "you", then the words after "you"). Nothing is learned from a guess.
 - No word before (field start, after punctuation other than a space, Enter, a sticker, a cursor move): no guesses. Enter refreshes the row so old guesses never stay up. The lookup reads at most 12 pairs, off the main thread like suggestions.
 
+### Clipboard history (M7.4)
+
+`shared:core` `clipboard.ClipboardHistory` holds recent copies for chips in the strip. Pure, in memory only (nothing is ever saved), with an injected clock. The Android wiring (clipboard listener, chips, paste) comes in M7.4 step 4.
+- Text only. An event with no clip yet (the phone fires one per copy), blank text and the keyboard's own writes (the sticker fallback's `clip-<hash>.png`) are ignored and change nothing. A non-text clip copied in another app (an image) never enters the history but, as a newer copy, ends the held sensitive one.
+- One copy fires the listener two or three times, and the same clip may be read again later. The clipboard holds one clip, so a repeat is always the clip heard last: an event with the same timestamp (`ClipDescription.getTimestamp`) and text hash as the last event heard is ignored, whether that copy was taken, used or cleared. So a used sensitive copy or a cleared history never comes back on a re-read. Only that one hash is kept, not the text. Timestamps are not otherwise compared, so a clock set back or two copies with the same timestamp still count. Copying the same text again later moves it to the top; it never shows twice.
+- A timestamp of 0 or less counts as unknown and a future one as now, so a copy ages from no later than when it was heard; if the clock is set back later, held copies move back with it, so they last at most one more hour. Copies older than 1 hour are dropped on every call. At most 10 (`MAX_CLIPS`; the row fits two or three chips), oldest first out.
+- Sensitive copies (`EXTRA_IS_SENSITIVE`: passwords, card numbers) never enter the history: at most one is held, offered first and flagged so the strip shows dots. It is gone after one use, a newer copy (text or not), 1 hour or a clear. Matching text works both ways: a sensitive copy takes the same text out of the history, and a normal copy of the held sensitive text counts as sensitive too. Using a normal copy keeps it where it is. `Clip.toString` never prints a sensitive text.
+- Chips show only from `fieldOpened` until the first `keyPressed` in that field (not "the field is empty": drafts exist); before any field opens, none. `clear` empties it (the off switch, step 5).
+
 ### Swipe typing (M7)
 
 - Settings, Keyboard, "Swipe typing" (default on, `kb_swipe`; user's call). Read when a finger goes down, so a change applies at once. Only on the letters page of plain text fields (never in passwords, email or web address fields), with one finger, the accents closed and TalkBack not exploring by touch.
