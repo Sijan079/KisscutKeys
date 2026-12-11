@@ -68,7 +68,41 @@ data class Sticker(
     @ColumnInfo(defaultValue = "0") val useCount: Int = 0,
     val lastUsedAt: Long? = null,
     val addedAt: Long,
+    /** Version of the tagging model that made this sticker's auto tags; null = not tagged yet (since v2). */
+    val taggedBy: Int? = null,
 )
+
+/**
+ * One search word on a sticker (since v2). [source] says who made it: [TagSource.AUTO] (the on-device model),
+ * [TagSource.USER], or [TagSource.REMOVED] (the user deleted an auto tag; kept so re-tagging does not bring it back).
+ */
+@Entity(
+    tableName = "StickerTag",
+    primaryKeys = ["stickerId", "tag"],
+    foreignKeys = [
+        ForeignKey(
+            entity = Sticker::class,
+            parentColumns = ["id"],
+            childColumns = ["stickerId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("tag")],
+)
+data class StickerTag(
+    val stickerId: Long,
+    /** Lowercase, trimmed. */
+    val tag: String,
+    val source: String,
+    /** Model confidence for auto tags (cosine to the tag word); null for user tags. */
+    val score: Float? = null,
+)
+
+object TagSource {
+    const val AUTO = "auto"
+    const val USER = "user"
+    const val REMOVED = "removed"
+}
 
 /** A collection plus the number of stickers directly inside it (not counting descendants). */
 data class CollectionWithCount(

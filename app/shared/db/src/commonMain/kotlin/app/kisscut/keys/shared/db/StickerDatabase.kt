@@ -1,5 +1,6 @@
 package app.kisscut.keys.shared.db
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -10,15 +11,23 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
+/** v2 (M8): StickerTag table and Sticker.taggedBy; additive, so Room's auto migration covers it. */
 @Database(
-    entities = [StickerCollection::class, Sticker::class],
-    version = 1,
+    entities = [StickerCollection::class, Sticker::class, StickerTag::class],
+    version = StickerDatabase.VERSION,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(StickerDatabaseConstructor::class)
 abstract class StickerDatabase : RoomDatabase() {
     abstract fun collectionDao(): CollectionDao
     abstract fun stickerDao(): StickerDao
+    abstract fun tagDao(): TagDao
+
+    companion object {
+        /** The schema version (also used by @Database above). */
+        const val VERSION = 2
+    }
 }
 
 // Room generates the actual implementations.

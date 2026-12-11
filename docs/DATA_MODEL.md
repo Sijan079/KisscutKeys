@@ -1,6 +1,6 @@
 # DATA_MODEL.md
 
-Room (KMP) database shared by the app and the keyboard. Collections organise stickers; there are no tags in v1.
+Room (KMP) database shared by the app and the keyboard. Collections organise stickers; tags (since v2, M8) make them searchable.
 
 ## Entities
 
@@ -30,8 +30,19 @@ Index on `parentId`.
 | useCount | Int | default 0 |
 | lastUsedAt | Long? | |
 | addedAt | Long | |
+| taggedBy | Int? | since v2: version of the tagging model that made the auto tags; null = not tagged yet |
 
 Indexes: unique `hash`; `collectionId`; `isFavorite`; `lastUsedAt`.
+
+### StickerTag (since v2)
+| Column | Type | Notes |
+|---|---|---|
+| stickerId | Long | FK to Sticker, ON DELETE CASCADE; primary key with `tag` |
+| tag | String | lowercase, trimmed, inner spaces collapsed |
+| source | String | `auto` (on-device model), `user`, or `removed` (the user deleted an auto tag; a tombstone, never shown or searched) |
+| score | Float? | model confidence for auto tags; null otherwise |
+
+Index on `tag`. Re-tagging (a new model version) replaces only `auto` rows: user tags stay and removed tags never come back. Rules live in `TagRepository` (shared:core, `tags`).
 
 `hasAlpha` drives the UI: transparent stickers get the white cut line and shadow; opaque images and GIFs get a plain rounded tile. Compute once at import, store it, never recompute while scrolling.
 
@@ -54,6 +65,12 @@ Indexes: unique `hash`; `collectionId`; `isFavorite`; `lastUsedAt`.
 - `markUsed(id, now)`: increments `useCount`, sets `lastUsedAt`
 - `delete(ids)`
 - `allOnce()`: one-shot list for export
+
+### TagDao (since v2)
+- `observeUntagged(version, limit)`: stickers whose `taggedBy` is null or older than `version`, newest first (the `AutoTagger` queue)
+- `observeTags(stickerId)`: visible tags, user tags first
+- `search(prefix, limit)`: stickers with a visible tag starting with `prefix` (whole tag or any word in it) or a collection name containing it, most used first
+- `insertIgnore`, `upsert`, `deleteAutoTags`, `delete`, `setTaggedBy`
 
 ## Nesting
 
@@ -88,7 +105,8 @@ Deleting stickers always removes the files from disk in the same operation. If a
 ## Migrations
 
 - Schema export on (`exportSchema = true`), JSON files committed under `app/shared/db/schemas/`.
-- Version 1 is the first release shape above. If `parentId` or `hasAlpha` are added after an early build, write a real migration; never use destructive fallback.
+- Version 1 is the first release shape. If `parentId` or `hasAlpha` are added after an early build, write a real migration; never use destructive fallback.
+- Version 2 (M8) adds `StickerTag` and `Sticker.taggedBy`. Additive, so Room's `@AutoMigration(1, 2)` covers it; old stickers start untagged and the `AutoTagger` tags them in the background.
 - Each migration has a test using `MigrationTestHelper` with old data.
 
 ## Learned words (not in Room)

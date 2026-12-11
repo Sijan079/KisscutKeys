@@ -66,8 +66,8 @@ class MigrationTest {
             close()
         }
 
-        // Validates the on-disk v1 schema against the current entities (no migrations yet).
-        helper.runMigrationsAndValidate(1, emptyList()).close()
+        // Runs every migration from v1 to the current version and validates against the current entities.
+        helper.runMigrationsAndValidate(StickerDatabase.VERSION, emptyList()).close()
 
         val db = Room.databaseBuilder<StickerDatabase>(name = dbFile.pathString).buildStickerDatabase()
         try {
@@ -78,6 +78,41 @@ class MigrationTest {
             assertEquals(true, s.hasAlpha)
             assertEquals(listOf("Cats"), db.collectionDao().observeChildren(1).first().map { it.collection.name })
             assertEquals(1, db.collectionDao().totalStickerCount(1))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun version1To2KeepsStickersAndMarksThemUntagged() = runTest {
+        helper.createDatabase(1).apply {
+            execSQL(
+                "INSERT INTO StickerCollection (id, name, parentId, sortOrder, createdAt) " +
+                    "VALUES (1, 'Cats', NULL, 0, 10)",
+            )
+            execSQL(
+                "INSERT INTO Sticker (id, filePath, thumbPath, mimeType, isAnimated, hasAlpha, hash, " +
+                    "collectionId, isFavorite, useCount, lastUsedAt, addedAt) " +
+                    "VALUES (7, 'a.webp', 'a.webp', 'image/webp', 0, 1, 'a', 1, 1, 4, 50, 30), " +
+                    "(8, 'b.gif', 'b.webp', 'image/gif', 1, 0, 'b', NULL, 0, 0, NULL, 40)",
+            )
+            close()
+        }
+
+        helper.runMigrationsAndValidate(2, emptyList()).close()
+
+        val db = Room.databaseBuilder<StickerDatabase>(name = dbFile.pathString).buildStickerDatabase()
+        try {
+            val a = db.stickerDao().findByHash("a")!!
+            assertEquals(1L, a.collectionId)
+            assertEquals(true, a.isFavorite)
+            assertEquals(4, a.useCount)
+            assertEquals(null, a.taggedBy)
+            // Both old stickers are waiting for the tagger, and nobody has tags yet.
+            assertEquals(listOf(8L, 7L), db.tagDao().observeUntagged(version = 1, limit = 10).first().map { it.id })
+            assertEquals(emptyList(), db.tagDao().allTagsOf(7))
+            // Collection names are searchable straight away.
+            assertEquals(listOf(7L), db.tagDao().search("cat", 10).first().map { it.id })
         } finally {
             db.close()
         }
