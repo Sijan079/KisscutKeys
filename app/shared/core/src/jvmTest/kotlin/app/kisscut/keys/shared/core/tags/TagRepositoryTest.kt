@@ -94,6 +94,20 @@ class TagRepositoryTest {
     }
 
     @Test
+    fun searchFindsRelatedWholeTags() = runTest {
+        val laughing = sticker("a")
+        val cat = sticker("b")
+        val dog = sticker("c")
+        tags.applyAutoTags(laughing.id, listOf(TagScore("laughing", 0.5f)), 1)
+        tags.applyAutoTags(cat.id, listOf(TagScore("cat", 0.5f)), 1)
+        tags.applyAutoTags(dog.id, listOf(TagScore("dog", 0.5f)), 1)
+
+        assertEquals(listOf(laughing.id), tags.search("happy").first().map { it.id })
+        assertEquals(setOf(cat.id, dog.id), tags.search("animal").first().map { it.id }.toSet())
+        assertEquals(listOf(cat.id), tags.search("cat").first().map { it.id })
+    }
+
+    @Test
     fun searchFindsCollectionNamesWithAccentedCapitals() = runTest {
         val summer = collections.create("\u00c9t\u00e9", null)
         val a = sticker("a", summer.id)

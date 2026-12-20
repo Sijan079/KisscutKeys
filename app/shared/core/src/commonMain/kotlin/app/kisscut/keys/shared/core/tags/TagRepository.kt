@@ -24,18 +24,22 @@ class TagRepository(private val db: StickerDatabase) {
 
     fun observeTags(stickerId: Long): Flow<List<StickerTag>> = tags.observeTags(stickerId)
 
-    /** Stickers whose tags or collection name match [query] (prefix of a tag word); empty for a blank query. */
+    /**
+     * Stickers whose tags or collection name match [query] (prefix of a tag word, or a whole tag related to it:
+     * [RelatedTags]); empty for a blank query.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun search(query: String, limit: Int = SEARCH_LIMIT): Flow<List<Sticker>> {
         val text = normalize(query)
         if (text.isEmpty()) return flowOf(emptyList())
         // LIKE wildcards come out of the tag match only. No tag holds a line break, so one matches nothing.
         val prefix = text.filterNot { it == '%' || it == '_' }.ifEmpty { "\n" }
+        val related = RelatedTags.of(text)
         // Names are matched here, not in SQL, so "été" finds "Été".
         return db.collectionDao().observeAll()
             .map { all -> all.filter { text in normalize(it.name) }.map { it.id } }
             .distinctUntilChanged()
-            .flatMapLatest { ids -> tags.search(prefix, ids, limit) }
+            .flatMapLatest { ids -> tags.search(prefix, related, ids, limit) }
     }
 
     fun observeUntagged(version: Int, limit: Int): Flow<List<Sticker>> = tags.observeUntagged(version, limit)

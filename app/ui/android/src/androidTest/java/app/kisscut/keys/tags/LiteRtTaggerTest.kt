@@ -2,6 +2,7 @@ package app.kisscut.keys.tags
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.kisscut.keys.shared.core.tags.TagPicking
 import app.kisscut.keys.shared.db.Sticker
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -10,7 +11,6 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
-import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -71,9 +71,10 @@ class LiteRtTaggerTest {
 
         val tags = assertNotNull(tagger.tag(sticker("fixture"))).map { it.tag }
 
-        assertEquals(LiteRtTagger.TOP, tags.size)
+        assertTrue(tags.size in TagPicking.MIN_TAGS..TagPicking.MAX_TAGS, "got $tags")
         // The PC's top three are dancing, cheering, waving; near-ties may swap one.
-        assertTrue(tags.count { it in setOf("dancing", "cheering", "waving") } >= 2, "got $tags")
+        val top = tags.take(TagPicking.MIN_TAGS)
+        assertTrue(top.count { it in setOf("dancing", "cheering", "waving") } >= 2, "got $tags")
     }
 
     @Test

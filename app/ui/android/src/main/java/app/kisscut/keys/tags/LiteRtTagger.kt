@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import app.kisscut.keys.shared.core.tags.StickerTagger
+import app.kisscut.keys.shared.core.tags.TagPicking
 import app.kisscut.keys.shared.core.tags.TagScore
 import app.kisscut.keys.shared.db.Sticker
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,7 +26,7 @@ import java.nio.channels.FileChannel
  * The on-device tagging model (M8): a small image model that copies SigLIP's image fingerprints, run with LiteRT.
  * Assets in `tagging/`: `tagger.tflite` (input 1 x 224 x 224 x 3 float RGB 0..255, output 1 x 768 fingerprint),
  * `tags.txt` (one tag word per line) and `tag_emb.bin` (one 768-float little-endian row per tag word).
- * A sticker's tags are the [TOP] words whose fingerprints are closest to the image's.
+ * A sticker's tags are the words whose fingerprints are closest to the image's, picked by [TagPicking].
  */
 class LiteRtTagger(
     private val context: Context,
@@ -80,7 +81,7 @@ class LiteRtTagger(
             val base = t * DIM
             for (i in 0 until DIM) dot += emb[i] * tagEmb[base + i]
             TagScore(words[t], dot / norm)
-        }.sortedByDescending { it.score }.take(TOP)
+        }.let(TagPicking::pick)
     }
 
     private fun mapModel(): MappedByteBuffer = context.assets.openFd("$DIR/tagger.tflite").use { fd ->
@@ -91,10 +92,9 @@ class LiteRtTagger(
 
     companion object {
         /** Bump when the model, tag words or picking rule change: every sticker gets tagged again. */
-        const val MODEL_VERSION = 1
+        const val MODEL_VERSION = 2
         const val SIZE = 224
         const val DIM = 768
-        const val TOP = 3
         private const val DIR = "tagging"
 
         /**

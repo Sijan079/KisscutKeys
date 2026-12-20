@@ -112,7 +112,7 @@ class MigrationTest {
             assertEquals(listOf(8L, 7L), db.tagDao().observeUntagged(version = 1, limit = 10).first().map { it.id })
             assertEquals(emptyList(), db.tagDao().allTagsOf(7))
             // Stickers in a matching collection are found straight away, tagged or not.
-            assertEquals(listOf(7L), db.tagDao().search("cat", listOf(1L), 10).first().map { it.id })
+            assertEquals(listOf(7L), db.tagDao().search("cat", emptyList(), listOf(1L), 10).first().map { it.id })
         } finally {
             db.close()
         }
