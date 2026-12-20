@@ -31,5 +31,5 @@ Everything stays on your phone: no internet permission, no accounts, no ads, no 
 - **Learns your words**: names, slang and Taglish you use become known, kept on your phone only and never from password or incognito fields. Turn it off or clear them in Settings
 - **Clipboard history**, off unless you turn it on: what you copied shows as a chip in an empty box and in a clipboard panel. Kept in memory for an hour, never saved or shared, passwords never listed; it checks one character each side of the cursor to see if the box is empty, and forgets everything when turned off
 - **Make it yours**: key sound, vibration, number row, keyboard height, an optional toolbar, and dark or light theme
-- **Back up and share** your stickers as `.stickerpack` files
+- **Back up and share** your stickers as `.stickerpack` files, with an automatic daily or weekly backup to a folder you pick
 - **Private by design**: the keyboard never logs or sends what you type. It holds the word you are typing and the one before it, and the only thing it saves is the new words it learns, on your phone. Clipboard history, off unless you turn it on, holds what you copy in memory for an hour only, reads one character each side of the cursor to see if the box is empty, and forgets it all when turned off

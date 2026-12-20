@@ -6,10 +6,10 @@ import app.kisscut.keys.common.MoveTarget
 import app.kisscut.keys.common.allTargets
 import app.kisscut.keys.settings.ThemeMode
 import app.kisscut.keys.settings.ThemeStore
+import app.kisscut.keys.shared.core.pack.ExportResult
 import app.kisscut.keys.shared.core.pack.ImportSummary
 import app.kisscut.keys.shared.core.pack.PackException
 import app.kisscut.keys.shared.core.pack.PackProblem
-import app.kisscut.keys.shared.core.pack.PackSettings
 import app.kisscut.keys.shared.db.StickerCollection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -48,6 +48,8 @@ class BackupViewModel(
     private val backend: PackBackend,
     private val themes: ThemeStore,
     private val collections: Flow<List<StickerCollection>>,
+    /** "Back up now": the automatic backup, run at once ([AutoBackupRunner.run] with force). */
+    private val writeBackup: suspend (Progress) -> ExportResult,
 ) : ViewModel() {
     private val _dialog = MutableStateFlow<BackupDialog?>(null)
     val dialog: StateFlow<BackupDialog?> = _dialog.asStateFlow()
@@ -59,11 +61,9 @@ class BackupViewModel(
 
     private var job: Job? = null
 
-    /** [uri] is the document the user created for the backup. */
-    fun backUp(uri: String) = run(BackupTask.BACK_UP) { progress ->
-        val theme = themes.theme.first()
-        val result = backend.backUp(uri, PackSettings(theme = theme.key), progress)
-        BackupDialog.BackedUp(result.stickers)
+    /** Backs up to the backup folder now, whether or not one is due. */
+    fun backUpNow() = run(BackupTask.BACK_UP) { progress ->
+        BackupDialog.BackedUp(writeBackup(progress).stickers)
     }
 
     fun chooseCollectionToShare() {

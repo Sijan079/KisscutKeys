@@ -61,6 +61,12 @@
                 android:resource="@xml/method" />
         </service>
 
+        <!-- The automatic backup (docs/IMPORT_EXPORT.md, Automatic backup). Only the system may start it. -->
+        <service
+            android:name=".backup.AutoBackupJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- Hands sticker files to chat apps with a per-use read grant. Never exported. -->
         <provider
             android:name="androidx.core.content.FileProvider"

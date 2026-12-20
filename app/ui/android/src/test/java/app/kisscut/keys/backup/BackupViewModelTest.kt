@@ -89,16 +89,17 @@ class BackupViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm() = BackupViewModel(backend, themes, collections)
+    private fun vm() = BackupViewModel(backend, themes, collections) { progress ->
+        backend.backUp("content://doc", PackSettings(theme = "dark"), progress)
+    }
 
     @Test
-    fun backUpIncludesTheThemeAndReportsProgressThenTheCount() = runTest(dispatcher) {
+    fun backUpNowReportsProgressThenTheCount() = runTest(dispatcher) {
         backend.gate = CompletableDeferred()
         val vm = vm()
-        vm.backUp("content://doc")
+        vm.backUpNow()
         advanceUntilIdle()
         assertEquals(BackupDialog.Working(BackupTask.BACK_UP, 1, 2), vm.dialog.value)
-        assertEquals(PackSettings(theme = "dark"), backend.settingsSeen)
 
         backend.gate!!.complete(Unit)
         advanceUntilIdle()
@@ -143,7 +144,7 @@ class BackupViewModelTest {
 
         vm.dismiss()
         backend.failWith = IOException("disk full")
-        vm.backUp("content://doc")
+        vm.backUpNow()
         advanceUntilIdle()
         assertEquals(BackupDialog.Failed(BackupTask.BACK_UP, null), vm.dialog.value)
     }
@@ -169,7 +170,7 @@ class BackupViewModelTest {
         val vm = vm()
         vm.import("content://a")
         advanceUntilIdle()
-        vm.backUp("content://b")
+        vm.backUpNow()
         advanceUntilIdle()
         assertEquals(BackupTask.IMPORT, (vm.dialog.value as BackupDialog.Working).task)
         assertNull(backend.settingsSeen)

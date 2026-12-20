@@ -1,13 +1,14 @@
 package app.kisscut.keys
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -34,17 +35,18 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.kisscut.keys.backup.AndroidPackBackend
 import app.kisscut.keys.backup.BackupDialogs
 import app.kisscut.keys.backup.BackupViewModel
+import app.kisscut.keys.backup.SafBackupFolder
 import app.kisscut.keys.common.LocalThumbnails
-import app.kisscut.keys.common.TopLevel
 import app.kisscut.keys.nav.AppNav
+import app.kisscut.keys.nav.SettingsLinks
 import app.kisscut.keys.save.AppSaveBackend
 import app.kisscut.keys.save.SaveSheet
 import app.kisscut.keys.save.SaveViewModel
 import app.kisscut.keys.settings.SettingsActions
-import app.kisscut.keys.settings.SettingsScreen
+import app.kisscut.keys.settings.SettingsPage
+import app.kisscut.keys.settings.SettingsPages
 import app.kisscut.keys.settings.SettingsViewModel
 import app.kisscut.keys.settings.ThemeMode
 import app.kisscut.keys.setup.KeyboardSetupScreen
@@ -53,9 +55,6 @@ import app.kisscut.keys.setup.SetupAction
 import app.kisscut.keys.share.sharedImageUris
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import app.kisscut.keys.ui.theme.StickersTheme
 
 /**
@@ -82,14 +81,19 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val c = (application as App).container
-                BackupViewModel(c.packBackend, c.themeStore, c.collections.observeAll())
+                BackupViewModel(c.packBackend, c.themeStore, c.collections.observeAll()) { progress ->
+                    checkNotNull(c.autoBackup.run(force = true, onProgress = progress))
+                }
             }
         }
     }
 
-    /** Settings "Back up everything": the user picks where the backup file goes. */
-    private val createBackup = registerForActivityResult(CreateDocument(PACK_MIME)) { uri ->
-        uri?.let { backups.backUp(it.toString()) }
+    /** Why the backup folder picker is open: what happens once a folder is picked. */
+    private var folderPurpose = FolderPurpose.CHANGE
+
+    /** Settings, Backup and sharing: the folder the automatic backups go to. */
+    private val folderPicker = registerForActivityResult(OpenDocumentTree()) { uri ->
+        if (uri != null) backupFolderPicked(uri)
     }
 
     /** Settings "Import a pack". Any file type: packs arrive typed as zip, octet-stream or nothing. */
@@ -107,6 +111,7 @@ class MainActivity : ComponentActivity() {
             pending = savedInstanceState.getStringArrayList(KEY_PENDING).orEmpty()
             fromShare = savedInstanceState.getBoolean(KEY_FROM_SHARE)
             session = savedInstanceState.getInt(KEY_SESSION)
+            folderPurpose = FolderPurpose.entries[savedInstanceState.getInt(KEY_FOLDER_PURPOSE)]
         }
         val container = (application as App).container
         lifecycleScope.launch {
@@ -138,8 +143,8 @@ class MainActivity : ComponentActivity() {
                             onAdd = addStickers,
                             startAtSetup = start,
                             setupScreen = { leave -> Setup(container, addStickers, leave) },
-                            settingsScreen = { go, openSetup, openLicenses ->
-                                Settings(container, go, openSetup, openLicenses)
+                            settingsScreen = { page, links ->
+                                Settings(container, page, links)
                             },
                             settingsRequests = settingsRequests,
                         )
@@ -185,6 +190,7 @@ class MainActivity : ComponentActivity() {
         outState.putStringArrayList(KEY_PENDING, ArrayList(pending))
         outState.putBoolean(KEY_FROM_SHARE, fromShare)
         outState.putInt(KEY_SESSION, session)
+        outState.putInt(KEY_FOLDER_PURPOSE, folderPurpose.ordinal)
     }
 
     private fun takeShare(intent: Intent) {
@@ -208,12 +214,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Settings(
-        container: AppContainer,
-        onNavigate: (TopLevel) -> Unit,
-        openSetup: () -> Unit,
-        openLicenses: () -> Unit,
-    ) {
+    private fun Settings(container: AppContainer, page: SettingsPage, links: SettingsLinks) {
         val vm: SettingsViewModel = viewModel(
             factory = viewModelFactory {
                 initializer {
@@ -224,29 +225,70 @@ class MainActivity : ComponentActivity() {
                         learnedCount = container.learnedWords.words.map { it.known.size },
                         forgetLearned = container.learnedWords::clear,
                         storageBytes = container::storageBytes,
+                        autoBackup = container.autoBackupStore,
+                        folderOk = container.backupFolder::hasAccess,
                     )
                 }
             },
         )
         val state by vm.state.collectAsState()
-        SettingsScreen(
+        SettingsPages(
+            page,
             state,
-            SettingsActions(
-                onTheme = vm::setTheme,
-                onKeyboard = vm::setKeyboard,
-                onKeyboardSetup = openSetup,
-                onClearLearned = vm::askClearLearned,
-                onConfirmClearLearned = vm::clearLearned,
-                onDismissClearLearned = vm::dismissClearLearned,
-                onBackUp = { createBackup.launch(backupFileName()) },
-                onShare = backups::chooseCollectionToShare,
-                onImport = { openPack.launch(arrayOf("*/*")) },
-                onLicenses = openLicenses,
+            links.into(
+                SettingsActions(
+                    onTheme = vm::setTheme,
+                    onKeyboard = vm::setKeyboard,
+                    onClearLearned = vm::askClearLearned,
+                    onConfirmClearLearned = vm::clearLearned,
+                    onDismissClearLearned = vm::dismissClearLearned,
+                    onAutoBackup = { on ->
+                        if (on && !state.backupFolderOk) {
+                            pickBackupFolder(FolderPurpose.TURN_ON)
+                        } else {
+                            vm.setAutoBackup(on)
+                        }
+                    },
+                    onBackupFrequency = vm::setBackupFrequency,
+                    onPickBackupFolder = { pickBackupFolder(FolderPurpose.CHANGE) },
+                    onBackUpNow = {
+                        if (state.backupFolderOk) backups.backUpNow() else pickBackupFolder(FolderPurpose.BACK_UP)
+                    },
+                    onShare = backups::chooseCollectionToShare,
+                    onImport = { openPack.launch(arrayOf("*/*")) },
+                ),
             ),
-            onNavigate = onNavigate,
+            onNavigate = links.onNavigate,
             version = container.appVersion,
         )
     }
+
+    private fun pickBackupFolder(purpose: FolderPurpose) {
+        folderPurpose = purpose
+        folderPicker.launch(null)
+    }
+
+    /**
+     * Keeps access to the picked folder and stores it, giving back the old one. Then turns automatic backup on or
+     * backs up, if that is what the picker was opened for.
+     */
+    private fun backupFolderPicked(uri: Uri) {
+        val container = (application as App).container
+        val purpose = folderPurpose
+        container.backupFolder.keepAccess(uri)
+        val folder = uri.toString()
+        lifecycleScope.launch {
+            var old: String? = null
+            container.autoBackupStore.update {
+                old = it.folder
+                it.withFolder(folder, turnOn = purpose == FolderPurpose.TURN_ON)
+            }
+            old?.takeIf { it != folder }?.let(container.backupFolder::releaseAccess)
+            if (purpose == FolderPurpose.BACK_UP) backups.backUpNow()
+        }
+    }
+
+    private enum class FolderPurpose { TURN_ON, CHANGE, BACK_UP }
 
     /** Opens a new Save sheet for [uris]. Shares finish the activity on Done; picks stay in the app. */
     internal fun openSave(uris: List<String>, fromShare: Boolean) {
@@ -294,13 +336,11 @@ class MainActivity : ComponentActivity() {
         private const val MAX_PICK = 50
 
         /** Packs have no registered type; other apps see a generic file. */
-        private const val PACK_MIME = "application/octet-stream"
+        private const val PACK_MIME = SafBackupFolder.PACK_MIME
 
-        private fun backupFileName(): String =
-            "kisscut-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) +
-                AndroidPackBackend.EXTENSION
         private const val KEY_PENDING = "pending_uris"
         private const val KEY_FROM_SHARE = "from_share"
         private const val KEY_SESSION = "save_session"
+        private const val KEY_FOLDER_PURPOSE = "backup_folder_purpose"
     }
 }

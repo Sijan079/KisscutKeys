@@ -5,7 +5,12 @@ import android.content.Context
 import androidx.annotation.VisibleForTesting
 import java.io.File
 import app.kisscut.keys.backup.AndroidPackBackend
+import app.kisscut.keys.backup.AutoBackupRunner
+import app.kisscut.keys.backup.AutoBackupSchedule
+import app.kisscut.keys.backup.AutoBackupStore
+import app.kisscut.keys.backup.DataStoreAutoBackupStore
 import app.kisscut.keys.backup.PackBackend
+import app.kisscut.keys.backup.SafBackupFolder
 import app.kisscut.keys.common.AppLibraryBackend
 import app.kisscut.keys.common.LibraryBackend
 import app.kisscut.keys.settings.DataStoreKeyboardSettingsStore
@@ -40,9 +45,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.TimeZone
 
 class App : Application() {
     /** Replaced only by keyboard tests, to point the keyboard at an isolated library. */
@@ -53,6 +61,7 @@ class App : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.startAutoTagging()
+        container.keepAutoBackupScheduled()
     }
 }
 
@@ -128,6 +137,25 @@ class AppContainer(
             PackImporter(database, importer, clock),
             filesDir,
         )
+    }
+
+    val autoBackupStore: AutoBackupStore by lazy { DataStoreAutoBackupStore(appContext) }
+    val backupFolder: SafBackupFolder by lazy { SafBackupFolder(appContext) }
+
+    /** The automatic backup (docs/IMPORT_EXPORT.md, Automatic backup); "Back up now" uses it too. */
+    val autoBackup: AutoBackupRunner by lazy {
+        AutoBackupRunner(packBackend, autoBackupStore, themeStore, backupFolder, clock) { now ->
+            TimeZone.getDefault().getOffset(now).toLong()
+        }
+    }
+
+    /** Schedules or cancels the background backup whenever its settings change; runs for the process lifetime. */
+    fun keepAutoBackupScheduled() {
+        scope.launch {
+            autoBackupStore.settings
+                .distinctUntilChangedBy { it.enabled to it.folder }
+                .collect { AutoBackupSchedule.sync(appContext, it) }
+        }
     }
 
     /** Bytes of stored stickers and thumbnails (the Settings storage row). */

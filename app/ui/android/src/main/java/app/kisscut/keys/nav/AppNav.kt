@@ -24,13 +24,15 @@ import app.kisscut.keys.library.LibraryViewModel
 import app.kisscut.keys.licenses.LicensesScreen
 import app.kisscut.keys.licenses.LicensesViewModel
 import app.kisscut.keys.settings.SettingsActions
-import app.kisscut.keys.settings.SettingsScreen
+import app.kisscut.keys.settings.SettingsPage
+import app.kisscut.keys.settings.SettingsPages
 import app.kisscut.keys.settings.SettingsUiState
 
 object Routes {
     const val LIBRARY = "library"
     const val COLLECTIONS = "collections"
     const val SETTINGS = "settings"
+    const val SETTINGS_PAGE = "settings/{page}"
     const val FAVORITES = "favorites"
     const val UNSORTED = "unsorted"
     const val COLLECTION = "collection/{id}"
@@ -42,6 +44,8 @@ object Routes {
         TopLevel.COLLECTIONS -> COLLECTIONS
         TopLevel.SETTINGS -> SETTINGS
     }
+
+    fun of(page: SettingsPage) = if (page == SettingsPage.MAIN) SETTINGS else "settings/" + page.name.lowercase()
 
     fun of(target: CollectionTarget) = when (target) {
         is CollectionTarget.Collection -> "collection/${target.id}"
@@ -61,10 +65,8 @@ fun AppNav(
     nav: NavHostController = rememberNavController(),
     startAtSetup: Boolean = false,
     setupScreen: @Composable (onLeave: () -> Unit) -> Unit = {},
-    /** The real Settings screen with its view models; tests may leave it out for a plain one. */
-    settingsScreen: (
-        @Composable (onNavigate: (TopLevel) -> Unit, onKeyboardSetup: () -> Unit, onLicenses: () -> Unit) -> Unit
-    )? = null,
+    /** The real Settings pages with their view models; tests may leave it out for plain ones. */
+    settingsScreen: (@Composable (page: SettingsPage, links: SettingsLinks) -> Unit)? = null,
     /** Each increase opens Settings (the keyboard toolbar's Settings button). */
     settingsRequests: Int = 0,
 ) {
@@ -116,18 +118,25 @@ fun AppNav(
                 onAdd = onAdd,
             )
         }
-        composable(Routes.SETTINGS) {
-            val openSetup = { nav.navigate(Routes.SETUP) }
-            val openLicenses = { nav.navigate(Routes.LICENSES) }
+        @Composable
+        fun Settings(page: SettingsPage) {
+            val links = SettingsLinks(
+                onNavigate = ::go,
+                onKeyboardSetup = { nav.navigate(Routes.SETUP) },
+                onLicenses = { nav.navigate(Routes.LICENSES) },
+                onOpen = { nav.navigate(Routes.of(it)) },
+                onBack = { nav.popBackStack() },
+            )
             if (settingsScreen != null) {
-                settingsScreen(::go, openSetup, openLicenses)
+                settingsScreen(page, links)
             } else {
-                SettingsScreen(
-                    SettingsUiState(),
-                    SettingsActions(onKeyboardSetup = openSetup, onLicenses = openLicenses),
-                    ::go,
-                )
+                SettingsPages(page, SettingsUiState(), links.into(SettingsActions()), links.onNavigate)
             }
+        }
+        composable(Routes.SETTINGS) { Settings(SettingsPage.MAIN) }
+        composable(Routes.SETTINGS_PAGE, arguments = listOf(navArgument("page") { type = NavType.StringType })) {
+            val name = it.arguments?.getString("page").orEmpty()
+            Settings(SettingsPage.entries.firstOrNull { p -> Routes.of(p) == "settings/$name" } ?: SettingsPage.MAIN)
         }
         composable(Routes.LICENSES) {
             val assets = LocalContext.current.assets
@@ -151,4 +160,21 @@ fun AppNav(
             Detail(CollectionTarget.Collection(entry.arguments?.getLong("id") ?: 0L))
         }
     }
+}
+
+/** Where the Settings pages lead: the tabs, Keyboard setup, the licenses, and between the Settings pages. */
+data class SettingsLinks(
+    val onNavigate: (TopLevel) -> Unit,
+    val onKeyboardSetup: () -> Unit,
+    val onLicenses: () -> Unit,
+    val onOpen: (SettingsPage) -> Unit,
+    val onBack: () -> Unit,
+) {
+    /** [actions] with these links filled in. */
+    fun into(actions: SettingsActions) = actions.copy(
+        onKeyboardSetup = onKeyboardSetup,
+        onLicenses = onLicenses,
+        onOpen = onOpen,
+        onBack = onBack,
+    )
 }

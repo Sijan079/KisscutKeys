@@ -44,15 +44,15 @@ settings.json        (optional)
 - `hash`: accepted only as 64 lowercase hex characters (it becomes the file name); otherwise the computed hash is used. The same hash twice in one pack is imported once.
 - `version`: reader rejects versions higher than it knows with a clear message; it must read all lower versions. Use `ignoreUnknownKeys = true`.
 
-### settings.json (optional: in "Back up everything", never in a shared collection)
+### settings.json (optional: in every backup, never in a shared collection)
 
 `{ "theme": "system" }`. Unknown keys ignored. `animateStickers` joins in MX with playback. `keyboard_setup_dismissed` is never exported.
 
 ## Export
 
-1. User picks scope: everything, or one collection (with its descendants).
-2. Write to a temp file in `cache/export/`, `manifest.json` first, then stream sticker files into the zip (do not load all into memory).
-3. Offer through the system file picker (`ACTION_CREATE_DOCUMENT`, SAF) or the share sheet (`ACTION_SEND` with a `FileProvider` URI on `cache/export/`, not `cache/send/`, which the keyboard clears). Delete the temp file afterwards.
+1. Scope: everything (a backup), or one collection (with its descendants, to share).
+2. `manifest.json` first, then stream sticker files into the zip (do not load all into memory).
+3. A backup goes straight into the backup folder (Automatic backup, below). A shared collection is written to a temp file in `cache/export/` and offered through the share sheet (`ACTION_SEND` with a `FileProvider` URI on `cache/export/`, not `cache/send/`, which the keyboard clears); the next share deletes it.
 5. An export never produces a pack the importer would reject (tested against the limits below).
 4. Progress as `Flow<Progress>`; cancellable.
 
@@ -122,6 +122,19 @@ Code: `PackExporter` and `PackImporter` in `shared:core` (`pack` package) over `
 - How: convert and write sticker files first, keeping a list; insert collections and rows in one short transaction at the end; delete the listed files in a `finally` under `NonCancellable` when the import did not finish. Never hold a database write transaction while converting: the keyboard shares the database and would stall.
 - Never crash on malformed input; show a plain error.
 
+## Automatic backup
+
+Added 2026-12-20 (user's call, with the issue #5 decisions: stickers live inside the app, so a backup outside it is the safety net). Settings, Backup and sharing.
+
+- The user picks a folder once (`ACTION_OPEN_DOCUMENT_TREE`; the app keeps read and write access with `takePersistableUriPermission`; no storage permission). Turning the switch on, or "Back up now", with no usable folder opens the picker first. Picking another folder gives back the old one.
+- A backup is the whole library with the theme, the same pack as before, written to `kisscut-auto-YYYY-MM-DD-HHMMSS.stickerpack` (local time) in that folder. When a file of that name is already there (two backups in one second), the run waits a second, so the folder never makes a "(1)" copy that would never be rotated. Only one run at a time: the job and "Back up now" share one runner behind a lock. "Back up now" writes one at once, whether automatic backup is on or not; it replaced "Back up everything" (save to a file picked each time).
+- Daily or weekly (default daily). A `JobScheduler` job that needs the phone to be charging starts every 6 hours or so; it backs up only when the period since the last backup is up (2 hours of slack, since jobs start a little early or late). Coming off the charger stops it and its unfinished file is deleted.
+- Keeps the newest 2 automatic backups: only after a new one is complete are older files with the automatic name pattern deleted. The user's own files in the folder, and earlier "kisscut-backup-" files, are never touched. A failed run deletes nothing but its own unfinished file and shows "Last try failed". A run that is killed (the phone restarts, the app updates) cannot clean up, so the file being written is stored (`backup_pending`) until it is complete; the next run deletes it first, so a half-written file is never kept as one of the 2.
+- The job is not persisted across restarts (that needs the `RECEIVE_BOOT_COMPLETED` permission). The app schedules it whenever its process starts, which the keyboard does too, so it returns with the first keyboard use after a restart.
+- If the user takes the folder access back, or deletes the folder, the Folder row says "Choose it again" in the danger color and backups stop until a folder is picked.
+- No encryption (Later, see ROADMAP) and no extra compression (the stickers are already compressed images).
+- Code: rules in `shared/core/.../pack/AutoBackupPlan.kt`; `backup/AutoBackupRunner.kt` (one run), `AutoBackupJob.kt` (job and schedule), `BackupFolder.kt` (the folder), `AutoBackupStore.kt` (settings).
+
 ## Sharing (v1)
 
 "Share a pack" is just export plus the system share sheet. The friend opens the file with the app. No direct Wi-Fi, QR or relay in v1 because they would need the INTERNET permission or a server.
@@ -134,3 +147,4 @@ Code: `PackExporter` and `PackImporter` in `shared:core` (`pack` package) over `
 - Nested depth over 3 gets flattened with a report.
 - Failure (including a disk that fills up), and cancel midway leave no new rows and no new files.
 - Same-name collections merge; a full export of a library at the limits imports cleanly.
+- Automatic backup: file names, when one is due, and which old files go (`AutoBackupPlanTest`); one run writes, keeps 2, never deletes after a failure, and asks for a folder when access is lost (`AutoBackupRunnerTest`).

@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Settings, Open-source licenses: the list, one license from the real assets, and Back. */
+/** Settings, About, Open-source licenses: the list, one license from the real assets, and Back. */
 @RunWith(AndroidJUnit4::class)
 class LicensesUiTest {
     @get:Rule
@@ -40,7 +40,8 @@ class LicensesUiTest {
             }
         }
         rule.onNodeWithTag(PartTags.NAV_SETTINGS).performClick()
-        rule.onNodeWithTag(SettingsTags.LICENSES).performScrollTo().performClick()
+        rule.onNodeWithTag(SettingsTags.OPEN_ABOUT).performScrollTo().performClick()
+        rule.onNodeWithTag(SettingsTags.LICENSES).performClick()
         for (license in BUNDLED_LICENSES) rule.onNodeWithTag(LicensesTags.row(license.file)).assertIsDisplayed()
 
         rule.onNodeWithTag(LicensesTags.row("Apache-2.0-AOSP-LatinIME.txt")).performClick()
@@ -53,6 +54,9 @@ class LicensesUiTest {
         rule.onNodeWithTag(LicensesTags.row("OFL-AtkinsonHyperlegibleNext.txt")).assertIsDisplayed()
         rule.onNodeWithTag(LicensesTags.BACK).performClick()
         rule.onNodeWithTag(SettingsTags.LICENSES).assertIsDisplayed()
+        // Back from About returns to the main Settings page.
+        rule.onNodeWithTag(SettingsTags.BACK).performClick()
+        rule.onNodeWithTag(SettingsTags.OPEN_ABOUT).assertIsDisplayed()
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagText(

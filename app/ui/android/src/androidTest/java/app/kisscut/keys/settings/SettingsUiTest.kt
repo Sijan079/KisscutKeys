@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.kisscut.keys.backup.AutoBackupSettings
 import app.kisscut.keys.backup.BackupDialogs
 import app.kisscut.keys.common.PartTags
 import app.kisscut.keys.backup.BackupTags
@@ -24,6 +25,7 @@ import app.kisscut.keys.backup.BackupViewModel
 import app.kisscut.keys.backup.PackBackend
 import app.kisscut.keys.backup.Progress
 import app.kisscut.keys.shared.core.RejectReason
+import app.kisscut.keys.shared.core.pack.BackupFrequency
 import app.kisscut.keys.shared.core.pack.ExportResult
 import app.kisscut.keys.shared.core.pack.ImportSummary
 import app.kisscut.keys.shared.core.pack.PackException
@@ -43,6 +45,11 @@ import kotlin.test.assertTrue
 class SettingsUiTest {
     @get:Rule
     val rule = createComposeRule()
+
+    private companion object {
+        const val FOLDER =
+            "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FKisscut%20Backups"
+    }
 
     private class Themes : ThemeStore {
         override val theme = MutableStateFlow(ThemeMode.SYSTEM)
@@ -69,19 +76,13 @@ class SettingsUiTest {
     @Test
     fun themeSegmentsAndRowsCallTheirActions() {
         var theme by mutableStateOf(ThemeMode.SYSTEM)
-        val taps = mutableListOf<String>()
+        val opened = mutableListOf<SettingsPage>()
         rule.setContent {
             StickersTheme {
                 SettingsScreen(
                     SettingsUiState(theme, stickerCount = 38, storageBytes = 9_600_000),
-                    SettingsActions(
-                        onTheme = { theme = it },
-                        onBackUp = { taps += "backup" },
-                        onShare = { taps += "share" },
-                        onImport = { taps += "import" },
-                    ),
+                    SettingsActions(onTheme = { theme = it }, onOpen = { opened += it }),
                     onNavigate = {},
-                    version = "1.0",
                 )
             }
         }
@@ -91,13 +92,81 @@ class SettingsUiTest {
         rule.onNodeWithTag(SettingsTags.theme(ThemeMode.SYSTEM)).assertIsNotSelected()
         assertEquals(ThemeMode.LIGHT, theme)
 
-        for (tag in listOf(SettingsTags.BACK_UP, SettingsTags.SHARE, SettingsTags.IMPORT)) {
+        for (tag in listOf(SettingsTags.OPEN_KEYBOARD, SettingsTags.OPEN_BACKUP, SettingsTags.OPEN_ABOUT)) {
             rule.onNodeWithTag(tag).performScrollTo().performClick()
         }
-        assertEquals(listOf("backup", "share", "import"), taps)
+        assertEquals(listOf(SettingsPage.KEYBOARD, SettingsPage.BACKUP, SettingsPage.ABOUT), opened)
+        // The keyboard switches live on their own page now.
+        rule.onNodeWithTag(SettingsTags.AUTOCORRECT).assertDoesNotExist()
         rule.onNodeWithTag(SettingsTags.STORAGE).performScrollTo()
         rule.onNodeWithText("38 stickers", substring = true).assertExists()
         rule.onNodeWithTag(PartTags.NAV_ADD).assertDoesNotExist() // nothing to add from Settings
+    }
+
+    @Test
+    fun backupPageRowsCallTheirActionsAndBackLeaves() {
+        val taps = mutableListOf<String>()
+        val on = AutoBackupSettings(enabled = true, folder = FOLDER)
+        rule.setContent {
+            StickersTheme {
+                BackupSettingsScreen(
+                    SettingsUiState(autoBackup = on, backupFolderOk = true),
+                    SettingsActions(
+                        onAutoBackup = { taps += "auto $it" },
+                        onBackupFrequency = { taps += it.key },
+                        onPickBackupFolder = { taps += "folder" },
+                        onBackUpNow = { taps += "now" },
+                        onShare = { taps += "share" },
+                        onImport = { taps += "import" },
+                        onBack = { taps += "back" },
+                    ),
+                )
+            }
+        }
+        rule.onNodeWithText("Documents/Kisscut Backups").assertExists()
+        rule.onNodeWithText("Not yet").assertExists()
+        rule.onNodeWithText("Last 2").assertExists()
+        rule.onNodeWithTag(SettingsTags.frequency(BackupFrequency.DAILY)).assertIsSelected()
+        rule.onNodeWithTag(SettingsTags.frequency(BackupFrequency.WEEKLY)).performClick()
+        val tags = listOf(
+            SettingsTags.AUTO_BACKUP,
+            SettingsTags.BACKUP_FOLDER,
+            SettingsTags.BACK_UP_NOW,
+            SettingsTags.SHARE,
+            SettingsTags.IMPORT,
+            SettingsTags.BACK,
+        )
+        for (tag in tags) rule.onNodeWithTag(tag).performScrollTo().performClick()
+        assertEquals(listOf("weekly", "auto false", "folder", "now", "share", "import", "back"), taps)
+        rule.onNodeWithTag(PartTags.NAV_SETTINGS).assertDoesNotExist() // pages under Settings have no tab bar
+    }
+
+    @Test
+    fun backupPageShowsOffALostFolderAndAFailure() {
+        var state by mutableStateOf(SettingsUiState())
+        rule.setContent { StickersTheme { BackupSettingsScreen(state, SettingsActions()) } }
+        // Off: no frequency, and a prompt to pick a folder.
+        rule.onNodeWithTag(SettingsTags.AUTO_BACKUP).assertIsOff()
+        rule.onNodeWithTag(SettingsTags.frequency(BackupFrequency.DAILY)).assertDoesNotExist()
+        rule.onNodeWithText("Choose a folder").assertExists()
+
+        state = SettingsUiState(
+            autoBackup = AutoBackupSettings(enabled = true, folder = FOLDER, lastAt = 1L, lastFailed = true),
+            backupFolderOk = false,
+        )
+        rule.onNodeWithText("Choose it again").assertExists()
+        rule.onNodeWithText("Last try failed").assertExists()
+    }
+
+    @Test
+    fun aboutPageShowsTheVersionAndOpensTheLicenses() {
+        var licenses = 0
+        rule.setContent {
+            StickersTheme { AboutSettingsScreen(SettingsActions(onLicenses = { licenses++ }), version = "1.0") }
+        }
+        rule.onNodeWithText("Version 1.0").assertExists()
+        rule.onNodeWithTag(SettingsTags.LICENSES).performClick()
+        assertEquals(1, licenses)
     }
 
     @Test
@@ -105,10 +174,9 @@ class SettingsUiTest {
         var keyboard by mutableStateOf(KeyboardSettings())
         rule.setContent {
             StickersTheme {
-                SettingsScreen(
+                KeyboardSettingsScreen(
                     SettingsUiState(keyboard = keyboard),
                     SettingsActions(onKeyboard = { keyboard = it }),
-                    onNavigate = {},
                 )
             }
         }
@@ -125,7 +193,7 @@ class SettingsUiTest {
         rule.onNodeWithTag(SettingsTags.SWIPE).performScrollTo().performClick().assertIsOn()
         rule.onNodeWithTag(SettingsTags.TOOLBAR).performScrollTo().assertIsOff().performClick().assertIsOn()
         rule.onNodeWithTag(SettingsTags.height(KeyboardHeight.NORMAL)).performScrollTo().assertIsSelected()
-        // The floating nav bar can cover this row on a tall list: press it directly, not by screen position.
+        // Press it directly, not by screen position: the row can sit at the very bottom of a tall list.
         rule.onNodeWithTag(SettingsTags.height(KeyboardHeight.LARGE)).performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick).assertIsSelected()
         assertEquals(
@@ -146,10 +214,9 @@ class SettingsUiTest {
         var keyboard by mutableStateOf(KeyboardSettings(suggestions = false))
         rule.setContent {
             StickersTheme {
-                SettingsScreen(
+                KeyboardSettingsScreen(
                     SettingsUiState(keyboard = keyboard),
                     SettingsActions(onKeyboard = { keyboard = it }),
-                    onNavigate = {},
                 )
             }
         }
@@ -172,7 +239,7 @@ class SettingsUiTest {
         var confirming by mutableStateOf(false)
         rule.setContent {
             StickersTheme {
-                SettingsScreen(
+                KeyboardSettingsScreen(
                     SettingsUiState(keyboard = keyboard, learnedWords = learned, confirmClearLearned = confirming),
                     SettingsActions(
                         onKeyboard = { keyboard = it },
@@ -183,7 +250,6 @@ class SettingsUiTest {
                         },
                         onDismissClearLearned = { confirming = false },
                     ),
-                    onNavigate = {},
                 )
             }
         }
@@ -205,10 +271,9 @@ class SettingsUiTest {
         var keyboard by mutableStateOf(KeyboardSettings())
         rule.setContent {
             StickersTheme {
-                SettingsScreen(
+                KeyboardSettingsScreen(
                     SettingsUiState(keyboard = keyboard),
                     SettingsActions(onKeyboard = { keyboard = it }),
-                    onNavigate = {},
                 )
             }
         }
@@ -227,10 +292,9 @@ class SettingsUiTest {
         var keyboard by mutableStateOf(KeyboardSettings())
         rule.setContent {
             StickersTheme {
-                SettingsScreen(
+                KeyboardSettingsScreen(
                     SettingsUiState(keyboard = keyboard),
                     SettingsActions(onKeyboard = { keyboard = it }),
-                    onNavigate = {},
                 )
             }
         }
@@ -250,7 +314,7 @@ class SettingsUiTest {
     @Test
     fun importShowsASummaryAndFailuresSayWhy() {
         val backend = Backend()
-        val vm = BackupViewModel(backend, Themes(), flowOf(emptyList()))
+        val vm = BackupViewModel(backend, Themes(), flowOf(emptyList())) { error("not backed up here") }
         rule.setContent { StickersTheme { BackupDialogs(vm) } }
 
         rule.runOnIdle { vm.import("content://pack") }
