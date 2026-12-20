@@ -171,7 +171,7 @@ class StickerAdapter(
             setTextColor(palette.badgeText)
             textSize = 10f
             letterSpacing = 0.05f
-            applyFigtree(800)
+            applyBodyFont(800)
             background = rounded(palette.badgeFill, context.dp(8f))
             setPadding(context.dp(7), context.dp(2), context.dp(7), context.dp(2))
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -249,21 +249,23 @@ internal fun rounded(color: Int, radius: Float, stroke: Int = 0, strokeColor: In
     if (stroke > 0) setStroke(stroke, strokeColor)
 }
 
-/** Figtree (bundled variable font) at [weight]. */
-internal fun TextView.applyFigtree(weight: Int) {
-    typeface = KeyboardFonts.figtree(context, weight)
+/** The body font (Atkinson Hyperlegible Next, bundled variable font) at [weight]. */
+internal fun TextView.applyBodyFont(weight: Int) {
+    typeface = KeyboardFonts.body(context, weight)
 }
 
 /**
- * Figtree at each weight, made once. Setting a weight on a TextView builds a new font from the variable font every
- * time (a few ms each), which made building the letter keys take about 270 ms on a mid-range phone.
+ * The body font at each weight, made once. Setting a weight on a TextView builds a new font from the variable font
+ * every time (a few ms each), which made building the letter keys take about 270 ms on a mid-range phone.
  */
 internal object KeyboardFonts {
     private var base: android.graphics.Typeface? = null
     private val byWeight = HashMap<Int, android.graphics.Typeface?>()
 
-    fun figtree(context: Context, weight: Int): android.graphics.Typeface? = byWeight.getOrPut(weight) {
-        val font = base ?: androidx.core.content.res.ResourcesCompat.getFont(context, R.font.figtree).also { base = it }
+    fun body(context: Context, weight: Int): android.graphics.Typeface? = byWeight.getOrPut(weight) {
+        val font = base
+            ?: androidx.core.content.res.ResourcesCompat.getFont(context, R.font.atkinson_hyperlegible_next)
+                .also { base = it }
         // A Paint derives the weighted font once; every key then shares it.
         android.graphics.Paint().apply {
             typeface = font

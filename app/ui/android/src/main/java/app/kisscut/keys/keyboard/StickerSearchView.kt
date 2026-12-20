@@ -51,7 +51,7 @@ class StickerSearchView(
         text = context.getString(R.string.kb_search_empty)
         textSize = 15f
         setTextColor(palette.muted)
-        applyFigtree(700)
+        applyBodyFont(700)
         gravity = Gravity.CENTER
         visibility = GONE
         accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
@@ -59,7 +59,7 @@ class StickerSearchView(
     private val hint = TextView(context).apply {
         textSize = 13f
         setTextColor(palette.text)
-        applyFigtree(700)
+        applyBodyFont(700)
         gravity = Gravity.CENTER
         background = rounded(palette.raised, dp(16f), dp(1), palette.line)
         setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -72,7 +72,7 @@ class StickerSearchView(
         setTextColor(palette.text)
         setHintTextColor(palette.muted)
         hint = context.getString(R.string.kb_search_open)
-        applyFigtree(600)
+        applyBodyFont(600)
         isSingleLine = true
         ellipsize = android.text.TextUtils.TruncateAt.START
         gravity = Gravity.CENTER_VERTICAL

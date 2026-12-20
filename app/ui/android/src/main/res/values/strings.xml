@@ -303,8 +303,8 @@
     <string name="licenses_pairs_about">From Google Books Ngram data (English fiction). Creative Commons Attribution 3.0. Cut to pairs of words in the word list, used to guess the next word.</string>
     <string name="licenses_libraries">Android libraries</string>
     <string name="licenses_libraries_about">AndroidX (Jetpack Compose, Room, DataStore and more), Coil, Kotlin and kotlinx. Apache License 2.0.</string>
-    <string name="licenses_bricolage">Bricolage Grotesque font</string>
-    <string name="licenses_figtree">Figtree font</string>
+    <string name="licenses_gabarito">Gabarito font</string>
+    <string name="licenses_atkinson">Atkinson Hyperlegible Next font</string>
     <string name="licenses_font_about">SIL Open Font License 1.1.</string>
     <string name="settings_storage_title">On this phone</string>
     <!-- %1$s: "38 stickers", %2$s: a size such as "9.6 MB" -->

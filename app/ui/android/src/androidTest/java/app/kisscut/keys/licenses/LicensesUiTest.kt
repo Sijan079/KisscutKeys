@@ -50,7 +50,7 @@ class LicensesUiTest {
         rule.onNodeWithTag(LicensesTags.TEXT).assertTextContains("Apache License", substring = true)
 
         rule.onNodeWithTag(LicensesTags.BACK).performClick()
-        rule.onNodeWithTag(LicensesTags.row("OFL-Figtree.txt")).assertIsDisplayed()
+        rule.onNodeWithTag(LicensesTags.row("OFL-AtkinsonHyperlegibleNext.txt")).assertIsDisplayed()
         rule.onNodeWithTag(LicensesTags.BACK).performClick()
         rule.onNodeWithTag(SettingsTags.LICENSES).assertIsDisplayed()
     }

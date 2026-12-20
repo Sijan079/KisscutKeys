@@ -132,7 +132,7 @@ internal class KeyPopups(
         this.text = text
         this.textSize = textSize
         setTextColor(palette.text)
-        applyFigtree(600)
+        applyBodyFont(600)
         gravity = Gravity.CENTER
         maxLines = 1
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

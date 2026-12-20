@@ -140,7 +140,7 @@ internal class InlinePasswordChips(
      * icon tinted muted (a manager can keep a colored icon untinted with `Icon.setTintBlendMode(BlendMode.DST)`), the
      * username muted. The title (the login or site name) is made invisible: it crowded the username out of the chip.
      * Android draws it in another process, so the font is the
-     * system sans-serif (Figtree isn't there) and the pill is a picture at the chip size: the style has no corner
+     * system sans-serif (our body font isn't there) and the pill is a picture at the chip size: the style has no corner
      * radius or border. Account chips and icon-only pinned chips are drawn at exactly their picture's size; a pinned
      * chip with text, or an unpinned icon-only one, would show its picture stretched.
      * RestrictedApi: `setBackground` and `setPadding` are public on these builders but inherited from a base class

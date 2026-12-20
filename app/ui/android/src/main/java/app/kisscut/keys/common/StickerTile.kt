@@ -48,7 +48,7 @@ import coil3.compose.AsyncImage
 import app.kisscut.keys.R
 import app.kisscut.keys.shared.core.HeroReason
 import app.kisscut.keys.shared.db.Sticker
-import app.kisscut.keys.ui.theme.Figtree
+import app.kisscut.keys.ui.theme.BodyFont
 import app.kisscut.keys.ui.theme.StickersTheme
 
 /** Turns a sticker into an image model Coil can load (its thumbnail file). Set by the activity. */
@@ -210,7 +210,7 @@ private fun Badge(
     Text(
         text = text,
         color = textColor ?: colors.badgeText,
-        fontFamily = Figtree,
+        fontFamily = BodyFont,
         fontWeight = FontWeight(800),
         fontSize = if (big) 11.sp else 10.sp,
         letterSpacing = if (big) 0.6.sp else 0.5.sp,

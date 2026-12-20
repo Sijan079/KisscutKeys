@@ -21,8 +21,8 @@ val BUNDLED_LICENSES = listOf(
     License(R.string.licenses_words, R.string.licenses_words_about, "Apache-2.0-AOSP-LatinIME.txt"),
     License(R.string.licenses_pairs, R.string.licenses_pairs_about, "CC-BY-3.0-Google-Books-Ngram.txt"),
     License(R.string.licenses_libraries, R.string.licenses_libraries_about, "Apache-2.0.txt"),
-    License(R.string.licenses_bricolage, R.string.licenses_font_about, "OFL-BricolageGrotesque.txt"),
-    License(R.string.licenses_figtree, R.string.licenses_font_about, "OFL-Figtree.txt"),
+    License(R.string.licenses_gabarito, R.string.licenses_font_about, "OFL-Gabarito.txt"),
+    License(R.string.licenses_atkinson, R.string.licenses_font_about, "OFL-AtkinsonHyperlegibleNext.txt"),
 )
 
 data class LicensesUiState(

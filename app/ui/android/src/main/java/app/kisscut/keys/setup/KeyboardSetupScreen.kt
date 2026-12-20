@@ -52,11 +52,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.kisscut.keys.R
-import app.kisscut.keys.ui.theme.Bricolage
 import app.kisscut.keys.ui.theme.SetupFaceColors
 import app.kisscut.keys.ui.theme.StickerShapes
 import app.kisscut.keys.ui.theme.StickerType
 import app.kisscut.keys.ui.theme.StickersTheme
+import app.kisscut.keys.ui.theme.TitleFont
 
 object SetupTags {
     const val SCREEN = "setup"
@@ -198,7 +198,7 @@ private fun Step(index: Int, state: StepState, title: String, body: String) {
                 Text(
                     "${index + 1}",
                     color = ink,
-                    fontFamily = Bricolage,
+                    fontFamily = TitleFont,
                     fontWeight = FontWeight(800),
                     fontSize = 16.sp,
                 )

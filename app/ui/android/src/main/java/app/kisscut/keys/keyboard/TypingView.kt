@@ -553,7 +553,7 @@ class TypingView(
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
                 setTextColor(if (slot.kind == SlotKind.KEEP) palette.muted else palette.text)
-                applyFigtree(if (slot.kind == SlotKind.BEST || slot.kind == SlotKind.FIX) 800 else 600)
+                applyBodyFont(if (slot.kind == SlotKind.BEST || slot.kind == SlotKind.FIX) 800 else 600)
                 if (slot.kind == SlotKind.KEEP) setTypeface(typeface, android.graphics.Typeface.ITALIC)
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             },
@@ -731,7 +731,7 @@ class TypingView(
                     text = context.getString(R.string.kb_clipboard)
                     textSize = 16f
                     setTextColor(palette.text)
-                    applyFigtree(800)
+                    applyBodyFont(800)
                     gravity = Gravity.CENTER_VERTICAL
                     maxLines = 1
                     ViewCompat.setAccessibilityHeading(this, true)
@@ -791,7 +791,7 @@ class TypingView(
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setTextColor(palette.text)
-                    applyFigtree(600)
+                    applyBodyFont(600)
                     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 },
                 LayoutParams(WRAP, WRAP),
@@ -819,7 +819,7 @@ class TypingView(
                 text = context.getString(R.string.kb_clip_empty)
                 textSize = 15f
                 setTextColor(palette.muted)
-                applyFigtree(600)
+                applyBodyFont(600)
                 gravity = Gravity.CENTER
             }
         }
@@ -860,7 +860,7 @@ class TypingView(
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(palette.text)
-            applyFigtree(600)
+            applyBodyFont(600)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         val pasted = LinearLayout(context).apply {
@@ -881,7 +881,7 @@ class TypingView(
                     this.text = context.getString(R.string.kb_clip_pasted)
                     textSize = 15f
                     setTextColor(palette.text)
-                    applyFigtree(700)
+                    applyBodyFont(700)
                 },
                 LayoutParams(WRAP, WRAP),
             )
@@ -890,7 +890,7 @@ class TypingView(
             this.text = context.getString(R.string.kb_clip_age, clipAgeMinutes(c.copiedAt, clipboardNow))
             textSize = 13f
             setTextColor(palette.muted)
-            applyFigtree(700)
+            applyBodyFont(700)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         addView(text, LayoutParams(0, WRAP).apply { weight = 1f })
@@ -1056,7 +1056,7 @@ class TypingView(
                 text = label
                 textSize = 21f
                 setTextColor(palette.text)
-                applyFigtree(600)
+                applyBodyFont(600)
                 gravity = Gravity.CENTER
                 maxLines = 1
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO

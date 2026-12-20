@@ -58,10 +58,10 @@ import app.kisscut.keys.common.HintStyle
 import app.kisscut.keys.common.LimePill
 import app.kisscut.keys.common.TopLevel
 import app.kisscut.keys.common.dashedBorder
-import app.kisscut.keys.ui.theme.Bricolage
 import app.kisscut.keys.ui.theme.StickerSizes
 import app.kisscut.keys.ui.theme.StickerType
 import app.kisscut.keys.ui.theme.StickersTheme
+import app.kisscut.keys.ui.theme.TitleFont
 
 object CollectionsTags {
     const val LIST = "collections:list"
@@ -277,7 +277,7 @@ private fun NameAndCount(name: String, count: String, depth: Int, modifier: Modi
     Column(verticalArrangement = Arrangement.spacedBy(1.dp), modifier = modifier) {
         Text(
             name,
-            fontFamily = Bricolage,
+            fontFamily = TitleFont,
             fontWeight = FontWeight(700),
             fontSize = if (depth > 1) 16.sp else 17.sp,
             color = MaterialTheme.colorScheme.onSurface,

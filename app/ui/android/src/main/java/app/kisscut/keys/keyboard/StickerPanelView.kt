@@ -95,7 +95,7 @@ class StickerPanelView(
         text = context.getString(R.string.kb_open_app)
         setTextColor(palette.onLime)
         textSize = 15f
-        applyFigtree(800)
+        applyBodyFont(800)
         gravity = Gravity.CENTER
         minHeight = dp(48)
         setPadding(dp(22), 0, dp(22), 0)
@@ -385,7 +385,7 @@ class StickerPanelView(
             contentDescription = context.getString(R.string.kb_key_letters)
             setTextColor(palette.text)
             textSize = 15f
-            applyFigtree(700)
+            applyBodyFont(700)
             gravity = Gravity.CENTER
             background = InsetDrawable(rounded(palette.raised, dp(14f)), 0, dp(2), 0, dp(2))
             isClickable = true
@@ -466,7 +466,7 @@ class StickerPanelView(
     private fun text(size: Float, weight: Int, color: Int) = TextView(context).apply {
         textSize = size
         setTextColor(color)
-        applyFigtree(weight)
+        applyBodyFont(weight)
     }
 
     private fun scroller(child: View) = HorizontalScrollView(context).apply {

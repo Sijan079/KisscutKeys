@@ -224,37 +224,37 @@ fun stickerColorScheme(dark: Boolean): ColorScheme = if (dark) DarkScheme else L
 fun stickerColors(dark: Boolean): StickerColors = if (dark) DarkStickerColors else LightStickerColors
 
 // ---------------------------------------------------------------------------------------------
-// Type: bundled variable fonts (offline), Bricolage Grotesque for titles and buttons,
-// Figtree for body and labels.
+// Type: bundled variable fonts (offline), Gabarito for titles and buttons,
+// Atkinson Hyperlegible Next for body and labels.
 // ---------------------------------------------------------------------------------------------
 
-private fun bricolage(weight: Int) = Font(
-    resId = R.font.bricolage_grotesque,
+private fun titleFont(weight: Int) = Font(
+    resId = R.font.gabarito,
     weight = FontWeight(weight),
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-private fun figtree(weight: Int) = Font(
-    resId = R.font.figtree,
+private fun bodyFont(weight: Int) = Font(
+    resId = R.font.atkinson_hyperlegible_next,
     weight = FontWeight(weight),
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
-val Bricolage = FontFamily(bricolage(700), bricolage(800))
-val Figtree = FontFamily(figtree(500), figtree(600), figtree(700))
+val TitleFont = FontFamily(titleFont(700), titleFont(800))
+val BodyFont = FontFamily(bodyFont(500), bodyFont(600), bodyFont(700))
 
 /** Named styles from UI_SPEC. Also mapped into Material 3 [Typography] below. */
 object StickerType {
     val Title = TextStyle(
-        fontFamily = Bricolage,
+        fontFamily = TitleFont,
         fontWeight = FontWeight(800),
         fontSize = 36.sp,
         letterSpacing = (-1).sp,
     )
-    val Heading = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight(700), fontSize = 18.sp)
-    val Body = TextStyle(fontFamily = Figtree, fontWeight = FontWeight(600), fontSize = 15.sp)
-    val Label = TextStyle(fontFamily = Figtree, fontWeight = FontWeight(700), fontSize = 12.sp)
-    val Button = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight(800), fontSize = 15.sp)
+    val Heading = TextStyle(fontFamily = TitleFont, fontWeight = FontWeight(700), fontSize = 18.sp)
+    val Body = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight(600), fontSize = 15.sp)
+    val Label = TextStyle(fontFamily = BodyFont, fontWeight = FontWeight(700), fontSize = 12.sp)
+    val Button = TextStyle(fontFamily = TitleFont, fontWeight = FontWeight(800), fontSize = 15.sp)
 }
 
 internal val StickerTypography = Typography(

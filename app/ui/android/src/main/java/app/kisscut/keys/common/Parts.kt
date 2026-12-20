@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kisscut.keys.R
 import app.kisscut.keys.shared.core.StickerKind
-import app.kisscut.keys.ui.theme.Figtree
+import app.kisscut.keys.ui.theme.BodyFont
 import app.kisscut.keys.ui.theme.StickerShapes
 import app.kisscut.keys.ui.theme.StickerSizes
 import app.kisscut.keys.ui.theme.StickerType
@@ -357,7 +357,7 @@ private fun RowScope.NavItem(
             if (active) {
                 Text(
                     text,
-                    fontFamily = Figtree,
+                    fontFamily = BodyFont,
                     fontWeight = FontWeight(800),
                     fontSize = 14.sp,
                     maxLines = 1,
@@ -406,7 +406,7 @@ fun BoxScope.SelectionActions(
                 Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(
                     stringResource(if (allFavorite) R.string.action_unfavorite else R.string.action_favorite),
-                    fontFamily = Figtree,
+                    fontFamily = BodyFont,
                     fontWeight = FontWeight(700),
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,

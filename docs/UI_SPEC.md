@@ -9,7 +9,7 @@ All eight screens now exist in Kisscut, dark and light. Skeletal's Collections l
 Boards on the Kisscut page for the three most recent screens: "Collections, nested", "Select mode", "Settings" (each with a light twin).
 
 Screen-specific notes from those designs:
-- **Collections list:** each row is a Surface card with up to three overlapping mini stickers, name (Bricolage 17/700), total count including subcollections, and a chevron button (48dp) to expand or collapse. Children indent with a 2dp Line-colored rail on the left; depth 3 is the maximum. An expanded top-level row uses Raised fill. System rows: Favorites (heart on pink tint) and Unsorted (tray icon) have no chevron. A dashed "New collection" row ends the list; a lime "New" pill sits in the header.
+- **Collections list:** each row is a Surface card with up to three overlapping mini stickers, name (Gabarito 17/700), total count including subcollections, and a chevron button (48dp) to expand or collapse. Children indent with a 2dp Line-colored rail on the left; depth 3 is the maximum. An expanded top-level row uses Raised fill. System rows: Favorites (heart on pink tint) and Unsorted (tray icon) have no chevron. A dashed "New collection" row ends the list; a lime "New" pill sits in the header.
 - **Select mode:** the Library without the hero tile. Every tile shows a selection circle top-left: empty ring when off, lime filled check when on, plus a 3dp lime inset ring on the tile. The floating nav is replaced by an action bar: lime "Move" pill, outlined "Favorite", outlined trash icon button in the danger color (#FF8A7A dark, #B3261E light). Count in the title ("3 selected"), "Select all" at the right, close button at the left.
 - **Settings:** keyboard status card (lime tint, tappable, leads to keyboard setup), a Theme segmented control (System, Dark, Light; selected segment uses the inverted fill), grouped rows with violet icon tiles for Backup and sharing, switches with a lime track and Ink knob, and a storage row. The nav shows Settings as the active lime pill.
 - Light-mode substitutions for these: violet icons use #5B4BD6, selection ring and check badge use Olive (#4D6B00) with a white check.
@@ -52,8 +52,8 @@ Other constants: sticker eye/mouth ink `#14131C`. Collection tiles use soft tint
 Theme: follow the system setting by default; Settings can force dark or light. One color scheme swapped, not two sets of screens.
 
 ### Type
-- **Bricolage Grotesque** (700, 800): titles and buttons.
-- **Figtree** (500, 600, 700): body and labels.
+- **Gabarito** (700, 800): titles and buttons.
+- **Atkinson Hyperlegible Next** (500, 600, 700; the keyboard also uses 800): body and labels. Both replaced Bricolage Grotesque and Figtree on 2026-12-20 (user's call: too common in AI-made designs; picked from four pairs on the canvas, "Brand" page).
 - Bundle both as font resources (do not use downloadable fonts; offline only).
 - Sizes: Title 36 (800, letter-spacing about -1), Heading 18 (700), Body 15 (600), Label 12 (700).
 
@@ -61,7 +61,7 @@ Theme: follow the system setting by default; Settings can force dark or light. O
 Corner radii: 20 (tiles), 26 (cards), 32 (sheets, top corners), pill (buttons, chips, nav). Primary button is a 44dp-high pill; chips 36dp.
 
 ### Parts
-- **Primary button:** Lime fill, Ink text, pill, Bricolage 15/800.
+- **Primary button:** Lime fill, Ink text, pill, Gabarito 15/800.
 - **Selected chip:** Text-colored fill with Ink text; **Chip:** transparent, Line border, Muted text.
 - **Floating pill nav bar:** Raised fill, floats above content with a short fade behind it (the only gradient allowed, purely functional). Three tabs: Stickers, Collections, Settings. Beside it (12dp gap), a round lime Add button the bar's height (68dp) with a + icon, on Stickers and Collections only (user's call, 2026-11-23: the + used to sit inside the pill between Collections and Settings, which mixed an action with places).
 - **Sticker tile:** see below.

@@ -74,10 +74,10 @@ import app.kisscut.keys.common.dashedBorder
 import app.kisscut.keys.library.libraryColumns
 import app.kisscut.keys.shared.core.CollectionSummary
 import app.kisscut.keys.shared.db.Sticker
-import app.kisscut.keys.ui.theme.Bricolage
 import app.kisscut.keys.ui.theme.StickerSizes
 import app.kisscut.keys.ui.theme.StickerType
 import app.kisscut.keys.ui.theme.StickersTheme
+import app.kisscut.keys.ui.theme.TitleFont
 
 object DetailTags {
     const val GRID = "detail:grid"
@@ -248,7 +248,7 @@ private fun Header(
             Breadcrumb(state, name, onCollectionsRoot, onOpen)
             Text(
                 name,
-                fontFamily = Bricolage,
+                fontFamily = TitleFont,
                 fontWeight = FontWeight(800),
                 fontSize = 46.sp,
                 lineHeight = 48.sp,
@@ -369,7 +369,7 @@ private fun Children(
                     Column(Modifier.padding(top = 10.dp)) {
                         Text(
                             c.collection.name,
-                            fontFamily = Bricolage,
+                            fontFamily = TitleFont,
                             fontWeight = FontWeight(700),
                             fontSize = 17.sp,
                             color = MaterialTheme.colorScheme.onSurface,

@@ -47,7 +47,7 @@ Rounded rects become paths with arcs in the vector drawable (`android:pathData`)
 
 ### In-app use
 
-- Wordmark: "Kisscut Keys" in Bricolage Grotesque 800, tight tracking (-1.5px at 44), in Text color on dark or Ink on light.
+- Wordmark: "Kisscut Keys" in Gabarito 800, tight tracking (-1.5px at 44), in Text color on dark or Ink on light.
 - Onboarding and the keyboard setup screen may show the icon at 72dp. Use the same vector drawable.
 - Do not use the logo as a sticker or put a cut line around it.
 - README and web: `docs/media/logo.svg`, the foreground layers only (keycap, shadow, face) on a transparent background, so it sits on GitHub's light and dark themes alike. Keep it in step with `ic_launcher_foreground.xml`.
