@@ -61,7 +61,10 @@
     <!-- Navigation -->
     <string name="nav_stickers">Stickers</string>
     <string name="nav_collections">Collections</string>
-    <string name="nav_add">Add stickers</string>
+    <string name="nav_add">Add</string>
+    <string name="nav_add_close">Close</string>
+    <string name="add_photos">Photos</string>
+    <string name="add_folder">Folder</string>
     <string name="nav_settings">Settings</string>
 
     <!-- Library -->
@@ -120,7 +123,6 @@
 
     <!-- Collections -->
     <string name="collections_title">Collections</string>
-    <string name="collections_new">New</string>
     <string name="collections_hint">Touch and hold a collection to rename, move or delete it.</string>
     <string name="system_favorites">Favorites</string>
     <string name="system_unsorted">Unsorted</string>
@@ -158,7 +160,6 @@
     <string name="cd_breadcrumb">Location</string>
     <string name="section_subcollections">Subcollections</string>
     <string name="section_in">In %1$s</string>
-    <string name="cd_new_subcollection">New subcollection</string>
 
     <!-- Keyboard panel -->
     <string name="ime_name">Kisscut Keys</string>
@@ -310,6 +311,32 @@
     <string name="settings_backup_kept_value">Last %d</string>
     <string name="settings_backup_charging">Runs while charging.</string>
     <string name="settings_backup_now">Back up now</string>
+
+    <!-- Import a folder -->
+    <string name="folder_import_title">Import folder</string>
+    <string name="folder_import_change">Change</string>
+    <string name="folder_import_becomes">Becomes</string>
+    <plurals name="folder_import_reading">
+        <item quantity="one">Reading %1$d image</item>
+        <item quantity="other">Reading %1$d images</item>
+    </plurals>
+    <string name="folder_import_new">New</string>
+    <string name="folder_import_added">Added</string>
+    <string name="folder_import_saved">Already saved</string>
+    <string name="folder_import_delete">Delete originals</string>
+    <string name="folder_import_button">Import %1$d</string>
+    <string name="folder_import_importing">Importing %1$d of %2$d</string>
+    <string name="folder_import_done">Done</string>
+    <string name="folder_import_empty">No images in this folder.</string>
+    <string name="folder_import_error">Couldn\'t read this folder.</string>
+    <plurals name="folder_import_failed">
+        <item quantity="one">%1$d image couldn\'t be read</item>
+        <item quantity="other">%1$d images couldn\'t be read</item>
+    </plurals>
+    <plurals name="folder_import_not_deleted">
+        <item quantity="one">%1$d original couldn\'t be deleted</item>
+        <item quantity="other">%1$d originals couldn\'t be deleted</item>
+    </plurals>
     <string name="backup_share">Share a collection</string>
     <string name="backup_import">Import a pack</string>
     <string name="settings_storage">Storage</string>

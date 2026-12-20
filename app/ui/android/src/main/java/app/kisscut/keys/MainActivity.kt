@@ -23,6 +23,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +39,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.kisscut.keys.backup.BackupDialogs
 import app.kisscut.keys.backup.BackupViewModel
 import app.kisscut.keys.backup.SafBackupFolder
+import app.kisscut.keys.common.AddActions
 import app.kisscut.keys.common.LocalThumbnails
+import app.kisscut.keys.folder.AppFolderImportBackend
+import app.kisscut.keys.folder.FolderImportActions
+import app.kisscut.keys.folder.FolderImportScreen
+import app.kisscut.keys.folder.FolderImportViewModel
+import app.kisscut.keys.folder.SafFolderSource
 import app.kisscut.keys.nav.AppNav
 import app.kisscut.keys.nav.SettingsLinks
 import app.kisscut.keys.save.AppSaveBackend
@@ -73,8 +80,24 @@ class MainActivity : ComponentActivity() {
     /** Bumped each time the keyboard's toolbar asks for the Settings screen ([EXTRA_OPEN_SETTINGS]). */
     private var settingsRequests by mutableIntStateOf(0)
 
+    /** Collection the photo picker was opened from (Add > Photos inside a collection); null = Unsorted. */
+    private var pickInto: Long? = null
+
+    /** Where the open Save sheet starts; see [pickInto]. */
+    private var saveInto: Long? = null
+
     private val pickImages = registerForActivityResult(PickMultipleVisualMedia(MAX_PICK)) { uris ->
-        if (uris.isNotEmpty()) openSave(uris.map { it.toString() }, fromShare = false)
+        if (uris.isNotEmpty()) openSave(uris.map { it.toString() }, fromShare = false, into = pickInto)
+    }
+
+    /** The folder being imported (Add > Folder); null = no import screen. */
+    private var importFolder by mutableStateOf<String?>(null)
+
+    private val folderImportPicker = registerForActivityResult(OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            session++
+            importFolder = uri.toString()
+        }
     }
 
     private val backups: BackupViewModel by viewModels {
@@ -112,6 +135,9 @@ class MainActivity : ComponentActivity() {
             fromShare = savedInstanceState.getBoolean(KEY_FROM_SHARE)
             session = savedInstanceState.getInt(KEY_SESSION)
             folderPurpose = FolderPurpose.entries[savedInstanceState.getInt(KEY_FOLDER_PURPOSE)]
+            pickInto = savedInstanceState.getLongOrNull(KEY_PICK_INTO)
+            saveInto = savedInstanceState.getLongOrNull(KEY_SAVE_INTO)
+            importFolder = savedInstanceState.getString(KEY_IMPORT_FOLDER)
         }
         val container = (application as App).container
         lifecycleScope.launch {
@@ -128,7 +154,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
             StickersTheme(dark = dark) {
-                val addStickers = { pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+                val pickPhotos = { into: Long? ->
+                    pickInto = into
+                    pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                }
+                val addStickers = { pickPhotos(null) }
                 // Keyboard setup opens first until it is finished or skipped, except when a share started us.
                 val dismissed by container.setupStore.dismissed.collectAsState(initial = null)
                 var startAtSetup by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -138,16 +168,27 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                 } else {
                     CompositionLocalProvider(LocalThumbnails provides container::thumbnailOf) {
-                        AppNav(
-                            backend = container.libraryBackend,
-                            onAdd = addStickers,
-                            startAtSetup = start,
-                            setupScreen = { leave -> Setup(container, addStickers, leave) },
-                            settingsScreen = { page, links ->
-                                Settings(container, page, links)
-                            },
-                            settingsRequests = settingsRequests,
-                        )
+                        // The folder import screen covers the app while it is open.
+                        Box(Modifier.fillMaxSize()) {
+                            // Hidden from TalkBack while the import screen covers it.
+                            val hidden = if (importFolder != null) Modifier.clearAndSetSemantics {} else Modifier
+                            Box(Modifier.fillMaxSize().then(hidden)) {
+                                AppNav(
+                                    backend = container.libraryBackend,
+                                    add = AddActions(
+                                        onPhotos = pickPhotos,
+                                        onFolder = { folderImportPicker.launch(null) },
+                                    ),
+                                    startAtSetup = start,
+                                    setupScreen = { leave -> Setup(container, addStickers, leave) },
+                                    settingsScreen = { page, links ->
+                                        Settings(container, page, links)
+                                    },
+                                    settingsRequests = settingsRequests,
+                                )
+                            }
+                            importFolder?.let { FolderImport(container, it) }
+                        }
                     }
                 }
                 val uris = pending
@@ -159,6 +200,7 @@ class MainActivity : ComponentActivity() {
                                 SaveViewModel(
                                     AppSaveBackend(contentResolver, container.collections, container.importer),
                                     uris,
+                                    into = saveInto,
                                 )
                             }
                         },
@@ -191,7 +233,12 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(KEY_FROM_SHARE, fromShare)
         outState.putInt(KEY_SESSION, session)
         outState.putInt(KEY_FOLDER_PURPOSE, folderPurpose.ordinal)
+        pickInto?.let { outState.putLong(KEY_PICK_INTO, it) }
+        saveInto?.let { outState.putLong(KEY_SAVE_INTO, it) }
+        outState.putString(KEY_IMPORT_FOLDER, importFolder)
     }
+
+    private fun Bundle.getLongOrNull(key: String): Long? = if (containsKey(key)) getLong(key) else null
 
     private fun takeShare(intent: Intent) {
         val uris = intent.sharedImageUris()
@@ -291,10 +338,35 @@ class MainActivity : ComponentActivity() {
     private enum class FolderPurpose { TURN_ON, CHANGE, BACK_UP }
 
     /** Opens a new Save sheet for [uris]. Shares finish the activity on Done; picks stay in the app. */
-    internal fun openSave(uris: List<String>, fromShare: Boolean) {
+    internal fun openSave(uris: List<String>, fromShare: Boolean, into: Long? = null) {
         session++
         pending = uris
+        saveInto = into
         this.fromShare = fromShare
+    }
+
+    /** Add > Folder: the import screen over the app, for the folder [uri] picked. */
+    @Composable
+    private fun FolderImport(container: AppContainer, uri: String) {
+        val vm: FolderImportViewModel = viewModel(
+            key = "folder:$session",
+            factory = viewModelFactory {
+                initializer {
+                    val source = SafFolderSource(contentResolver, uri.toUri())
+                    FolderImportViewModel(AppFolderImportBackend(source, container.folderImporter))
+                }
+            },
+        )
+        val state by vm.state.collectAsState()
+        FolderImportScreen(
+            state,
+            FolderImportActions(
+                onBack = { importFolder = null },
+                onChange = { folderImportPicker.launch(null) },
+                onDeleteOriginals = vm::setDeleteOriginals,
+                onImport = vm::import,
+            ),
+        )
     }
 
     @Composable
@@ -342,5 +414,8 @@ class MainActivity : ComponentActivity() {
         private const val KEY_FROM_SHARE = "from_share"
         private const val KEY_SESSION = "save_session"
         private const val KEY_FOLDER_PURPOSE = "backup_folder_purpose"
+        private const val KEY_PICK_INTO = "pick_into"
+        private const val KEY_SAVE_INTO = "save_into"
+        private const val KEY_IMPORT_FOLDER = "import_folder"
     }
 }

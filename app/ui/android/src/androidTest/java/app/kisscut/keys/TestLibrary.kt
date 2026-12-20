@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.kisscut.keys.backup.AndroidPackBackend
+import app.kisscut.keys.common.AddActions
 import app.kisscut.keys.common.AppLibraryBackend
 import app.kisscut.keys.common.LocalThumbnails
 import app.kisscut.keys.debug.SeedData
@@ -18,9 +19,9 @@ import app.kisscut.keys.shared.core.FileArea
 import app.kisscut.keys.shared.core.ImportResult
 import app.kisscut.keys.shared.core.StickerImporter
 import app.kisscut.keys.shared.core.StickerRepository
-import app.kisscut.keys.shared.core.tags.TagRepository
 import app.kisscut.keys.shared.core.pack.PackExporter
 import app.kisscut.keys.shared.core.pack.PackImporter
+import app.kisscut.keys.shared.core.tags.TagRepository
 import app.kisscut.keys.shared.db.Sticker
 import app.kisscut.keys.shared.db.StickerDatabase
 import app.kisscut.keys.shared.db.buildStickerDatabase
@@ -43,7 +44,9 @@ class TestLibrary : AutoCloseable {
     private val importer = StickerImporter(stickers, files, AndroidThumbnailer(), AndroidStillConverter())
     val tags = TagRepository(db)
     val backend = AppLibraryBackend(stickers, collections, tags)
-    var addTaps = 0
+    /** Collection each Add > Photos (or the empty Library's Add stickers) was for; null = Unsorted. */
+    val photoPicks = mutableListOf<Long?>()
+    var folderPicks = 0
         private set
 
     suspend fun add(bytes: ByteArray, collectionId: Long? = null): Sticker =
@@ -67,7 +70,7 @@ class TestLibrary : AutoCloseable {
     fun App(dark: Boolean = true) {
         StickersTheme(dark = dark) {
             CompositionLocalProvider(LocalThumbnails provides { s -> files.file(FileArea.THUMBS, s.thumbPath) }) {
-                AppNav(backend, onAdd = { addTaps++ })
+                AppNav(backend, add = AddActions(onPhotos = { photoPicks += it }, onFolder = { folderPicks++ }))
             }
         }
     }

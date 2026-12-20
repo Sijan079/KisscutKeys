@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,17 +46,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kisscut.keys.R
+import app.kisscut.keys.common.AddActions
+import app.kisscut.keys.common.AddMenu
 import app.kisscut.keys.common.CircleIconButton
 import app.kisscut.keys.common.CollectionDialogs
 import app.kisscut.keys.common.FloatingNav
@@ -70,7 +71,6 @@ import app.kisscut.keys.common.StickerDialogs
 import app.kisscut.keys.common.StickerTile
 import app.kisscut.keys.common.TileTags
 import app.kisscut.keys.common.TopLevel
-import app.kisscut.keys.common.dashedBorder
 import app.kisscut.keys.library.libraryColumns
 import app.kisscut.keys.shared.core.CollectionSummary
 import app.kisscut.keys.shared.db.Sticker
@@ -86,7 +86,6 @@ object DetailTags {
     const val MORE = "detail:more"
     const val BREADCRUMB = "detail:breadcrumb"
     const val EMPTY = "detail:empty"
-    const val NEW_CHILD = "detail:new-child"
     const val ART = "detail:art"
     fun child(id: Long) = "detail-child:$id"
     fun crumb(id: Long?) = "crumb:${id ?: "root"}"
@@ -102,7 +101,7 @@ fun CollectionDetailScreen(
     onOpen: (CollectionTarget) -> Unit,
     onCollectionsRoot: () -> Unit,
     onNavigate: (TopLevel) -> Unit,
-    onAdd: () -> Unit,
+    add: AddActions,
 ) {
     val state by vm.state.collectAsState()
     val selection = vm.selection
@@ -165,14 +164,12 @@ fun CollectionDetailScreen(
                     }
                 }
                 line("header") { Header(state, name, onCollectionsRoot, onOpen) }
-                if (state.children.isNotEmpty() || state.canAddChild) {
+                if (state.children.isNotEmpty()) {
                     line("children") {
                         Children(
                             state.children,
-                            canAdd = state.canAddChild,
                             onOpen = { onOpen(CollectionTarget.Collection(it)) },
                             onMenu = vm.editor::openMenu,
-                            onNew = { (target as? CollectionTarget.Collection)?.let { vm.editor.openNew(it.id) } },
                         )
                     }
                 }
@@ -220,7 +217,21 @@ fun CollectionDetailScreen(
                 onDelete = selection::openDelete,
             )
         } else {
-            FloatingNav(TopLevel.COLLECTIONS, onNavigate, onAdd)
+            // Inside a collection, Photos and New collection add to it (UI_SPEC, Adding).
+            val here = (target as? CollectionTarget.Collection)?.id
+            FloatingNav(
+                TopLevel.COLLECTIONS,
+                onNavigate,
+                AddMenu(
+                    onPhotos = { add.onPhotos(here) },
+                    onFolder = add.onFolder,
+                    onNewCollection = when {
+                        here == null -> ({ vm.editor.openNew(null) })
+                        state.canAddChild -> ({ vm.editor.openNew(here) })
+                        else -> null
+                    },
+                ),
+            )
         }
     }
     StickerDialogs(selection, state.stickerDialog)
@@ -336,16 +347,12 @@ private fun Crumb(text: String, tag: String, onClick: () -> Unit) {
 @Composable
 private fun Children(
     children: List<CollectionSummary>,
-    canAdd: Boolean,
     onOpen: (Long) -> Unit,
     onMenu: (Long) -> Unit,
-    onNew: () -> Unit,
 ) {
     val colors = StickersTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 12.dp)) {
-        if (children.isNotEmpty()) {
-            Text(stringResource(R.string.section_subcollections), style = SectionStyle, color = colors.muted)
-        }
+        Text(stringResource(R.string.section_subcollections), style = SectionStyle, color = colors.muted)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(children, key = { it.collection.id }) { c ->
                 val shape = RoundedCornerShape(26.dp)
@@ -377,29 +384,6 @@ private fun Children(
                         Text(
                             countLine(c.totalCount, 0),
                             style = StickerType.Body.copy(fontSize = 13.sp),
-                            color = colors.muted,
-                        )
-                    }
-                }
-            }
-            if (canAdd) {
-                item(key = "new") {
-                    val label = stringResource(R.string.cd_new_subcollection)
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                        modifier = Modifier
-                            .size(116.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .dashedBorder(colors.dashed, 26.dp)
-                            .clickable(role = Role.Button, onClickLabel = label, onClick = onNew)
-                            .semantics(mergeDescendants = true) { contentDescription = label }
-                            .testTag(DetailTags.NEW_CHILD),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accentText)
-                        Text(
-                            stringResource(R.string.collections_new),
-                            style = StickerType.Label.copy(fontSize = 13.sp),
                             color = colors.muted,
                         )
                     }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.toSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.kisscut.keys.TestLibrary
+import app.kisscut.keys.common.AddMenuTags
 import app.kisscut.keys.common.DialogTags
 import app.kisscut.keys.common.PartTags
 import app.kisscut.keys.common.TileTags
@@ -75,9 +76,11 @@ class CollectionsUiTest {
     }
 
     @Test
-    fun newCollectionFromTheHeader() {
+    fun newCollectionFromTheAddMenu() {
         openCollectionsTab()
-        compose.onNodeWithTag(CollectionsTags.NEW_PILL).performClick()
+        compose.onNodeWithTag(PartTags.NAV_ADD).performClick()
+        waitFor(AddMenuTags.NEW_COLLECTION)
+        compose.onNodeWithTag(AddMenuTags.NEW_COLLECTION).performClick()
         waitFor(DialogTags.NAME_FIELD)
         compose.onNodeWithTag(DialogTags.NAME_FIELD).performTextReplacement("Barkada")
         compose.onNodeWithTag(DialogTags.CONFIRM).performClick()

@@ -36,8 +36,8 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ripple
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kisscut.keys.R
+import app.kisscut.keys.common.AddActions
+import app.kisscut.keys.common.AddMenu
+import app.kisscut.keys.common.CollectionDialogs
 import app.kisscut.keys.common.FloatingNav
 import app.kisscut.keys.common.HintStyle
 import app.kisscut.keys.common.KindChips
@@ -103,8 +106,9 @@ internal fun libraryColumns(contentWidth: Dp): Int =
     maxOf(3, ((contentWidth + Gap) / (MinCell + Gap)).toInt())
 
 @Composable
-fun LibraryScreen(vm: LibraryViewModel, onNavigate: (TopLevel) -> Unit, onAdd: () -> Unit) {
+fun LibraryScreen(vm: LibraryViewModel, onNavigate: (TopLevel) -> Unit, add: AddActions) {
     val state by vm.state.collectAsState()
+    val collectionDialog by vm.editor.dialog.collectAsState()
     val selection = vm.selection
     BackHandler(enabled = state.selection.active) { selection.exit() }
 
@@ -128,7 +132,7 @@ fun LibraryScreen(vm: LibraryViewModel, onNavigate: (TopLevel) -> Unit, onAdd: (
         ) {
             header(state, vm)
             when {
-                state.isLibraryEmpty -> fullLine("empty") { EmptyLibrary(onAdd) }
+                state.isLibraryEmpty -> fullLine("empty") { EmptyLibrary { add.onPhotos(null) } }
                 state.isViewEmpty -> fullLine("view-empty") {
                     Text(
                         stringResource(
@@ -188,10 +192,19 @@ fun LibraryScreen(vm: LibraryViewModel, onNavigate: (TopLevel) -> Unit, onAdd: (
                 onDelete = selection::openDelete,
             )
         } else {
-            FloatingNav(TopLevel.LIBRARY, onNavigate, onAdd)
+            FloatingNav(
+                TopLevel.LIBRARY,
+                onNavigate,
+                AddMenu(
+                    onPhotos = { add.onPhotos(null) },
+                    onFolder = add.onFolder,
+                    onNewCollection = { vm.editor.openNew(null) },
+                ),
+            )
         }
     }
     StickerDialogs(selection, state.dialog)
+    CollectionDialogs(vm.editor, collectionDialog)
 }
 
 private fun LazyGridScope.fullLine(key: String, content: @Composable () -> Unit) =

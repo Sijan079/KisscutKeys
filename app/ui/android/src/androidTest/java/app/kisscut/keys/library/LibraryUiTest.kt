@@ -61,7 +61,7 @@ class LibraryUiTest {
         show()
         waitFor(LibraryTags.EMPTY)
         compose.onNodeWithTag(LibraryTags.ADD).performClick()
-        assertEquals(1, lib.addTaps)
+        assertEquals(listOf<Long?>(null), lib.photoPicks)
     }
 
     @Test

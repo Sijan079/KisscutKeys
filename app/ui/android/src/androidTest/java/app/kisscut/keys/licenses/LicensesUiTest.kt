@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.kisscut.keys.TestLibrary
+import app.kisscut.keys.common.AddActions
 import app.kisscut.keys.common.LocalThumbnails
 import app.kisscut.keys.common.PartTags
 import app.kisscut.keys.nav.AppNav
@@ -35,7 +36,7 @@ class LicensesUiTest {
         rule.setContent {
             StickersTheme(dark = true) {
                 CompositionLocalProvider(LocalThumbnails provides { null }) {
-                    AppNav(backend = library.backend, onAdd = {})
+                    AppNav(backend = library.backend, add = AddActions())
                 }
             }
         }

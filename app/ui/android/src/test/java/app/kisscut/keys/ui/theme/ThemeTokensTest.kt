@@ -53,7 +53,5 @@ class ThemeTokensTest {
         assertEquals(dark.tileTints.size, light.tileTints.size)
         assertEquals(Color(0xFF24203F), dark.tileTints[1], "violet tint, dark")
         assertEquals(Color(0xFFDCD7FA), light.tileTints[1], "violet tint, light")
-        assertEquals(Color(0xFF4A4860), dark.dashed)
-        assertEquals(Color(0xFFC4C1D6), light.dashed)
     }
 }

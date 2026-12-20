@@ -36,7 +36,6 @@ internal object DieCutDark {
     val Text = Color(0xFFF5F4FB)
     val Muted = Color(0xFFA9A7BC)
     val Danger = Color(0xFFFF8A7A)
-    val Dashed = Color(0xFF4A4860)
     val FavoriteTint = Color(0xFF3A1B2E)
 
     /** Soft tile fills behind stickers (lime, violet, coral, sky, pink, yellow, mint, orange). */
@@ -56,7 +55,6 @@ internal object DieCutLight {
     val Olive = Color(0xFF4D6B00)
     val VioletIcon = Color(0xFF5B4BD6)
     val Danger = Color(0xFFB3261E)
-    val Dashed = Color(0xFFC4C1D6)
     val FavoriteTint = Color(0xFFFFD3E8)
 
     /** Pastel versions of the dark tile fills, same order. */
@@ -110,8 +108,6 @@ data class StickerColors(
     val stickerShadowAlpha: Float,
     /** Tile fills behind stickers; picked by sticker id so a sticker keeps its color. */
     val tileTints: List<Color>,
-    /** Dashed "New" outlines. */
-    val dashed: Color,
     /** Favorites icon circle and the heart on it. */
     val favoriteTint: Color,
     val heart: Color,
@@ -140,7 +136,6 @@ internal val DarkStickerColors = StickerColors(
     cutLine = DieCutShared.White,
     stickerShadowAlpha = 0.40f,
     tileTints = DieCutDark.TileTints,
-    dashed = DieCutDark.Dashed,
     favoriteTint = DieCutDark.FavoriteTint,
     heart = DieCutShared.Heart,
     badgeFill = DieCutDark.Ink,
@@ -165,7 +160,6 @@ internal val LightStickerColors = StickerColors(
     cutLine = DieCutShared.White,
     stickerShadowAlpha = 0.25f,
     tileTints = DieCutLight.TileTints,
-    dashed = DieCutLight.Dashed,
     favoriteTint = DieCutLight.FavoriteTint,
     heart = DieCutShared.Heart,
     badgeFill = DieCutLight.Ink,

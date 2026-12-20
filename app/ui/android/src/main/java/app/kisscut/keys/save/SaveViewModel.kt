@@ -30,8 +30,12 @@ interface SaveBackend {
 class SaveViewModel(
     private val backend: SaveBackend,
     uris: List<String>,
+    /** Collection picked at the start (Add > Photos inside a collection); null = Unsorted. */
+    into: Long? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(SaveUiState(items = uris.map { SaveItem(it, ItemPreview.Loading) }))
+    private val _state = MutableStateFlow(
+        SaveUiState(items = uris.map { SaveItem(it, ItemPreview.Loading) }, selectedId = into),
+    )
     val state: StateFlow<SaveUiState> = _state.asStateFlow()
 
     private var all: List<StickerCollection> = emptyList()

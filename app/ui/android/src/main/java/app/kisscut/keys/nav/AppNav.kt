@@ -12,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.kisscut.keys.common.AddActions
 import app.kisscut.keys.collections.CollectionDetailScreen
 import app.kisscut.keys.collections.CollectionDetailViewModel
 import app.kisscut.keys.collections.CollectionTarget
@@ -61,7 +62,7 @@ object Routes {
 @Composable
 fun AppNav(
     backend: LibraryBackend,
-    onAdd: () -> Unit,
+    add: AddActions,
     nav: NavHostController = rememberNavController(),
     startAtSetup: Boolean = false,
     setupScreen: @Composable (onLeave: () -> Unit) -> Unit = {},
@@ -98,7 +99,7 @@ fun AppNav(
             onCollectionsRoot = ::toCollectionsRoot,
             // Collections is the active tab here: tapping it returns to the list, not this saved screen.
             onNavigate = { if (it == TopLevel.COLLECTIONS) toCollectionsRoot() else go(it) },
-            onAdd = onAdd,
+            add = add,
         )
     }
 
@@ -108,14 +109,14 @@ fun AppNav(
 
     NavHost(nav, startDestination = if (startAtSetup) Routes.SETUP else Routes.LIBRARY) {
         composable(Routes.LIBRARY) {
-            LibraryScreen(viewModel { LibraryViewModel(backend) }, onNavigate = ::go, onAdd = onAdd)
+            LibraryScreen(viewModel { LibraryViewModel(backend) }, onNavigate = ::go, add = add)
         }
         composable(Routes.COLLECTIONS) {
             CollectionsScreen(
                 viewModel { CollectionsViewModel(backend) },
                 onOpen = ::open,
                 onNavigate = ::go,
-                onAdd = onAdd,
+                add = add,
             )
         }
         @Composable

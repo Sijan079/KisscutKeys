@@ -135,6 +135,17 @@ Added 2026-12-20 (user's call, with the issue #5 decisions: stickers live inside
 - No encryption (Later, see ROADMAP) and no extra compression (the stickers are already compressed images).
 - Code: rules in `shared/core/.../pack/AutoBackupPlan.kt`; `backup/AutoBackupRunner.kt` (one run), `AutoBackupJob.kt` (job and schedule), `BackupFolder.kt` (the folder), `AutoBackupStore.kt` (settings).
 
+## Import a folder
+
+Added 2026-12-21 (issue #5 decisions: folders become collections, subfolders nested collections, originals deleted after a confirmed import). Add > Folder, any time (UI_SPEC, Import folder).
+
+- The user picks a folder with the system folder picker (`ACTION_OPEN_DOCUMENT_TREE`; access lasts for this import only, nothing is kept; no storage permission).
+- Reading: every file named `.png`, `.jpg`, `.jpeg`, `.webp` or `.gif` in the folder and its subfolders (hidden ones skipped) is read once and sniffed like any import. Over the size or dimension cap, or not really an image: skipped, never imported, never deleted. The rest are new, or already saved (same hash).
+- Collections: the folder itself becomes a top-level collection and each subfolder one inside it, reusing a collection with the same name (case ignored) in the same place. Folders deeper than 3 levels go into their ancestor at level 3. Only folders that hold an image, and the folders above them, become collections.
+- Import: each new image goes through the normal importer (stored format, dedupe, tags later). Already saved ones are left where they are in the library.
+- Delete originals (on by default): after every file was tried, deletes the originals of the files that are now in the library (added or already saved). Files that failed, were skipped or are not images stay. A folder that refuses a delete is counted and reported ("2 originals couldn't be deleted").
+- Code: `shared/core/.../folder/FolderImporter.kt` (reading, plan, import, delete); `folder/` in the app (`SafFolderSource`, the screen and its view model).
+
 ## Sharing (v1)
 
 "Share a pack" is just export plus the system share sheet. The friend opens the file with the app. No direct Wi-Fi, QR or relay in v1 because they would need the INTERNET permission or a server.
@@ -147,4 +158,5 @@ Added 2026-12-20 (user's call, with the issue #5 decisions: stickers live inside
 - Nested depth over 3 gets flattened with a report.
 - Failure (including a disk that fills up), and cancel midway leave no new rows and no new files.
 - Same-name collections merge; a full export of a library at the limits imports cleanly.
+- Folder import (`FolderImporterTest`): nested collections, folding past depth 3, reuse by name and parent, skipped files, deleting only what is in the library and reporting refused deletes.
 - Automatic backup: file names, when one is due, and which old files go (`AutoBackupPlanTest`); one run writes, keeps 2, never deletes after a failure, and asks for a folder when access is lost (`AutoBackupRunnerTest`).

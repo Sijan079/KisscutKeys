@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 /**
  * Debug builds only. Fills the library for screenshots:
  * `adb shell am broadcast -n app.kisscut.keys/.debug.SeedReceiver --ez clear true`
- * Add `--ez seed false` to only clear. Add `--es import_dir <folder>` to import real images instead (FolderImport).
+ * Add `--ez seed false` to only clear. Real folders import through the app: Add > Folder.
  */
 class SeedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,11 +21,7 @@ class SeedReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 if (intent.getBooleanExtra("clear", false)) SeedData.clear(container)
-                val dir = intent.getStringExtra("import_dir")
-                if (dir != null) {
-                    // Folder must be readable by the app, e.g. /sdcard/Android/data/<package>/files/import
-                    Log.i(TAG, "imported ${FolderImport.run(container, java.io.File(dir))} stickers from $dir")
-                } else if (intent.getBooleanExtra("seed", true)) {
+                if (intent.getBooleanExtra("seed", true)) {
                     Log.i(TAG, "seeded ${SeedData.seed(container)} stickers")
                 }
             } catch (e: Exception) {

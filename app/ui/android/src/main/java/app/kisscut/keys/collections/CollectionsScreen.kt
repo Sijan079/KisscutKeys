@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.Icon
@@ -52,12 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kisscut.keys.R
+import app.kisscut.keys.common.AddActions
+import app.kisscut.keys.common.AddMenu
 import app.kisscut.keys.common.CollectionDialogs
 import app.kisscut.keys.common.FloatingNav
 import app.kisscut.keys.common.HintStyle
-import app.kisscut.keys.common.LimePill
 import app.kisscut.keys.common.TopLevel
-import app.kisscut.keys.common.dashedBorder
 import app.kisscut.keys.ui.theme.StickerSizes
 import app.kisscut.keys.ui.theme.StickerType
 import app.kisscut.keys.ui.theme.StickersTheme
@@ -65,8 +64,6 @@ import app.kisscut.keys.ui.theme.TitleFont
 
 object CollectionsTags {
     const val LIST = "collections:list"
-    const val NEW_PILL = "collections:new-pill"
-    const val NEW_ROW = "collections:new-row"
     const val FAVORITES = "collections:favorites"
     const val UNSORTED = "collections:unsorted"
     fun row(id: Long) = "collection:$id"
@@ -78,7 +75,7 @@ fun CollectionsScreen(
     vm: CollectionsViewModel,
     onOpen: (CollectionTarget) -> Unit,
     onNavigate: (TopLevel) -> Unit,
-    onAdd: () -> Unit,
+    add: AddActions,
 ) {
     val state by vm.state.collectAsState()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -97,20 +94,11 @@ fun CollectionsScreen(
         ) {
             item(key = "title") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(R.string.collections_title),
-                            style = StickerType.Title,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                        )
-                        LimePill(
-                            stringResource(R.string.collections_new),
-                            onClick = { vm.editor.openNew(null) },
-                            icon = Icons.Outlined.Add,
-                            modifier = Modifier.testTag(CollectionsTags.NEW_PILL),
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.collections_title),
+                        style = StickerType.Title,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
                     Text(
                         stringResource(R.string.collections_hint),
                         style = HintStyle,
@@ -148,28 +136,16 @@ fun CollectionsScreen(
                     onClick = { onOpen(CollectionTarget.Unsorted) },
                 )
             }
-            item(key = "new") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .dashedBorder(StickersTheme.colors.dashed, 26.dp)
-                        .clickable(role = Role.Button) { vm.editor.openNew(null) }
-                        .testTag(CollectionsTags.NEW_ROW),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, tint = StickersTheme.colors.accentText)
-                    Text(
-                        stringResource(R.string.save_new_collection),
-                        style = StickerType.Label.copy(fontSize = 14.sp),
-                        color = StickersTheme.colors.muted,
-                    )
-                }
-            }
         }
-        FloatingNav(TopLevel.COLLECTIONS, onNavigate, onAdd)
+        FloatingNav(
+            TopLevel.COLLECTIONS,
+            onNavigate,
+            AddMenu(
+                onPhotos = { add.onPhotos(null) },
+                onFolder = add.onFolder,
+                onNewCollection = { vm.editor.openNew(null) },
+            ),
+        )
     }
     CollectionDialogs(vm.editor, state.dialog)
 }

@@ -168,7 +168,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, onNavigate:
             SectionTitle(stringResource(R.string.settings_storage))
             Group { StorageRow(state) }
         }
-        FloatingNav(TopLevel.SETTINGS, onNavigate, onAdd = null)
+        FloatingNav(TopLevel.SETTINGS, onNavigate, add = null)
     }
 }
 

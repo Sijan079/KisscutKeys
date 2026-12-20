@@ -24,7 +24,7 @@ Everything stays on your phone: no internet permission, no accounts, no ads, no 
 ## Features
 
 - **Send stickers in any chat** from the keyboard's sticker panel. If an app doesn't accept images, the sticker is copied so you can paste it
-- **Save** stickers from the share sheet or an in-app picker: PNG, JPEG, WebP, GIF and animated WebP
+- **Save** stickers from the share sheet or an in-app picker: PNG, JPEG, WebP, GIF and animated WebP. Import a whole folder at once; its subfolders become collections
 - **Collections**, up to 3 levels deep, plus Favorites, Recents and Unsorted
 - **A real keyboard**: QWERTY, numbers and symbols, accents on long-press, a space bar that slides the cursor, and an Emoji tab. Hold Space to switch keyboards
 - **Suggestions, autocorrect and swipe typing** in English, worked out on your phone. Autocorrect starts off, so Taglish isn't "fixed"; the row above the keys shows what it would do

@@ -12,10 +12,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.kisscut.keys.R
 import app.kisscut.keys.TestLibrary
+import app.kisscut.keys.common.AddActions
 import app.kisscut.keys.common.LocalThumbnails
+import app.kisscut.keys.common.PartTags
 import app.kisscut.keys.nav.AppNav
 import app.kisscut.keys.settings.SettingsTags
-import app.kisscut.keys.common.PartTags
 import app.kisscut.keys.ui.theme.StickersTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -60,7 +61,7 @@ class KeyboardSetupUiTest {
                 CompositionLocalProvider(LocalThumbnails provides { null }) {
                     AppNav(
                         backend = library.backend,
-                        onAdd = {},
+                        add = AddActions(),
                         startAtSetup = startAtSetup,
                         setupScreen = { leave ->
                             val vm = androidx.lifecycle.viewmodel.compose.viewModel {

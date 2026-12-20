@@ -186,6 +186,14 @@ Rules so far: the keyboard asks for inline suggestions in every field Android of
 
 Done when: on the user's phone a login field shows one chip per saved account from their password manager, the row scrolls, the pinned chip opens the full list, a tap fills the login, Android 8 to 10 shows nothing and nothing breaks, and tests pass on the JVM and the phone.
 
+## Adding: one + and folder import
+Pulled in at the user's request on 2026-12-21, between M8 steps (issue #5 decisions). Designed on the canvas, "Adding: one + for everything".
+- [x] The + on the island is the only add button: Add menu with Photos, Folder, New collection; Collections' New pill and New row and the New tile inside a collection removed (UI_SPEC, Floating pill nav bar). `AddMenuUiTest`, `CollectionsUiTest`
+- [x] Import a folder any time: folders become collections, subfolders nested ones, originals deleted after import when asked (IMPORT_EXPORT, Import a folder). `FolderImporterTest`, `FolderImportViewModelTest`, `FolderImportUiTest`; the debug-only `FolderImport` (adb) is gone
+- [x] Screenshots `collections-`, `add-menu-` and `folder-import-dark/light` on the phone
+- [ ] A real folder imported on the user's phone (hand check)
+- Notes: the first phone run hung for 8 minutes on the first Add menu test with no error; stopped and rerun it passed (46 tests). Lime pills now centre their label when made full width (Import and Back up now were left-aligned).
+
 ## M8: Sticker auto-tagging and quick search
 Changes two v1 non-goals (no ML, no search); confirm with the user before starting.
 - [x] Choose the on-device image labelling library with the user (rule 7); works without the INTERNET permission

@@ -29,6 +29,7 @@ import app.kisscut.keys.shared.core.AndroidThumbnailer
 import app.kisscut.keys.shared.core.CollectionRepository
 import app.kisscut.keys.shared.core.FileStore
 import app.kisscut.keys.shared.core.StickerImporter
+import app.kisscut.keys.shared.core.folder.FolderImporter
 import app.kisscut.keys.shared.core.StickerRepository
 import app.kisscut.keys.shared.core.pack.PackExporter
 import app.kisscut.keys.shared.core.pack.PackImporter
@@ -93,6 +94,9 @@ class AppContainer(
         StickerImporter(stickers, fileStore, AndroidThumbnailer(), AndroidStillConverter())
     }
     val libraryBackend: LibraryBackend by lazy { AppLibraryBackend(stickers, collections, tags) }
+
+    /** Add > Folder. */
+    val folderImporter: FolderImporter by lazy { FolderImporter(stickers, collections, importer) }
 
     /** Sticker tags and search (M8). */
     val tags: TagRepository by lazy { TagRepository(database) }

@@ -2,6 +2,7 @@ package app.kisscut.keys.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kisscut.keys.common.CollectionEditor
 import app.kisscut.keys.common.LibraryBackend
 import app.kisscut.keys.common.SelectionUi
 import app.kisscut.keys.common.StickerDialog
@@ -84,6 +85,9 @@ class LibraryViewModel(
     private val filter = MutableStateFlow<LibraryFilter>(LibraryFilter.All)
     private val kind = MutableStateFlow(StickerKind.ALL)
     val selection = StickerSelection(viewModelScope, backend)
+
+    /** New collection from the Add menu. */
+    val editor = CollectionEditor(viewModelScope, backend)
 
     private val library = combine(
         backend.observeAll(),

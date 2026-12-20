@@ -29,16 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -162,7 +160,7 @@ fun OutlinePill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** Lime pill (primary): optional leading icon. */
+/** Lime pill (primary): optional leading icon. Its label stays centred when the pill is made wider. */
 @Composable
 fun LimePill(
     text: String,
@@ -182,7 +180,7 @@ fun LimePill(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             modifier = Modifier.heightIn(min = StickerSizes.PrimaryButtonHeight).padding(
                 start = if (icon != null) 14.dp else 18.dp,
                 end = 18.dp,
@@ -192,22 +190,6 @@ fun LimePill(
             Text(text, style = StickerType.Button)
         }
     }
-}
-
-/** Dashed outline used by every "New" affordance. */
-fun Modifier.dashedBorder(color: Color, radius: Dp, width: Dp = 1.5.dp): Modifier = drawBehind {
-    val stroke = Stroke(
-        width = width.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
-    )
-    val inset = width.toPx() / 2
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(inset, inset),
-        size = Size(size.width - 2 * inset, size.height - 2 * inset),
-        cornerRadius = CornerRadius(radius.toPx()),
-        style = stroke,
-    )
 }
 
 /** The only gradient allowed: a short fade behind the floating bar so content does not clash with it. */
@@ -249,13 +231,15 @@ fun BoxScope.FloatingBar(
 
 /**
  * Floating pill nav (Stickers, Collections, Settings; the active one is a lime pill with its label) and,
- * beside it, a round lime Add button when [onAdd] is set (user's call: adding is an action, not a place,
- * so it is not inside the nav; Settings has none).
+ * beside it, a round lime + when [add] is set (user's call: adding is an action, not a place, so it is not
+ * inside the nav; Settings has none). The + opens the Add menu and turns into a close button.
  */
 @Composable
-fun BoxScope.FloatingNav(current: TopLevel, onSelect: (TopLevel) -> Unit, onAdd: (() -> Unit)?) {
+fun BoxScope.FloatingNav(current: TopLevel, onSelect: (TopLevel) -> Unit, add: AddMenu?) {
     val colors = StickersTheme.colors
+    var addOpen by rememberSaveable { mutableStateOf(false) }
     BottomFade()
+    if (addOpen && add != null) AddMenuPopup(add, onClose = { addOpen = false })
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -303,9 +287,9 @@ fun BoxScope.FloatingNav(current: TopLevel, onSelect: (TopLevel) -> Unit, onAdd:
                 onSelect,
             )
         }
-        if (onAdd != null) {
+        if (add != null) {
             Surface(
-                onClick = onAdd,
+                onClick = { addOpen = !addOpen },
                 shape = CircleShape,
                 color = colors.lime,
                 contentColor = colors.onLime,
@@ -314,8 +298,8 @@ fun BoxScope.FloatingNav(current: TopLevel, onSelect: (TopLevel) -> Unit, onAdd:
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Outlined.Add,
-                        contentDescription = stringResource(R.string.nav_add),
+                        if (addOpen) Icons.Outlined.Close else Icons.Outlined.Add,
+                        contentDescription = stringResource(if (addOpen) R.string.nav_add_close else R.string.nav_add),
                         modifier = Modifier.size(30.dp),
                     )
                 }
