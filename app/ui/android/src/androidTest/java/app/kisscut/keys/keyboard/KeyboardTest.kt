@@ -549,8 +549,10 @@ class KeyboardTest {
         for (round in 1..2) {
             type(listOf("h", "i").map(::keyTag))
             waitFor { scenarioText { it.sentences }.takeIf { t -> t == "Hi" } }
+            val asked = capsQuestions()
             scenario.onActivity { it.sentences.setText("") } // what a chat app does on Send
             waitFor { shiftState().takeIf { it == ShiftState.ONCE } }
+            assertEquals(asked, capsQuestions(), "a capital at once, not when a busy app gets to answer")
             waitFor { chipWith(label) } // the clipboard check still runs, without holding up typing
             // Opening the stickers and coming back changes nothing in the field: still no wait.
             click(KeyboardTags.TOOLBAR_STICKERS, inTyping = true)

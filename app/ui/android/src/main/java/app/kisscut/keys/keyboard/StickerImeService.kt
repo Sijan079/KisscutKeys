@@ -368,13 +368,12 @@ class StickerImeService : InputMethodService() {
             container.keyboardSettings.value.learnWords
         watchLearnedWords()
         caps.forget()
-        if (!restarting && info != null) {
-            // The best guess until the app answers, so a quick first letter is right without waiting.
-            if (info.initialSelStart == 0) caps.atStart()
-            val capital = info.initialCapsMode != 0 || caps.wanted(info.inputType) == true
-            typing?.shift?.autoCap(capital && !password)
+        if (info != null && info.initialSelStart == 0 && info.initialSelEnd == 0) {
+            caps.atStart() // certain, also when the app has just emptied the field (Send)
+        } else if (!restarting && info != null) {
+            // The app's word for it when the field opened, until it answers again.
+            typing?.shift?.autoCap(info.initialCapsMode != 0 && !password)
             typing?.refreshShift()
-            caps.forget()
         }
         dressViews(info)
         selStart = info?.initialSelStart ?: -1
