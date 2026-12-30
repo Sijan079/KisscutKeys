@@ -51,7 +51,7 @@ internal class InlinePasswordChips(
     private val chips = PasswordChips<InlineSuggestion>()
     private var ticket = 0L
 
-    /** Bumped on every request, answer and field end, so chips drawn for an older one are dropped. */
+    /** Bumped on every request, answer, hide and field end, so chips drawn for an older one are dropped. */
     private var generation = 0L
 
     /** The last chip backgrounds, kept while the theme and sizes stay the same. */
@@ -119,16 +119,17 @@ internal class InlinePasswordChips(
         }
     }
 
-    /** The field ended (or the keyboard is going away): the chips go, and any still being drawn are dropped. */
-    fun fieldEnded() {
-        chips.fieldEnded()
+    /** Switched off, or the keyboard is going away: the chips go, and an answer still on its way is ignored. */
+    fun stop() {
+        chips.stop()
         generation++
         onShown(null)
     }
 
     /**
-     * The keyboard hid in the same field: the chips go and any still being drawn are dropped, but the ticket stays,
-     * so an answer Android sends again for this field when the keyboard comes back is still taken.
+     * The keyboard hid or the field ended: the chips go and any still being drawn are dropped, but the ticket stays.
+     * Android sends the answer again when the keyboard comes back to the same field, and can end a field right after
+     * asking for its chips. It sends no answer for a field that is no longer open.
      */
     fun hidden() {
         generation++

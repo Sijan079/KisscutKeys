@@ -85,19 +85,19 @@ class PasswordChipsTest {
     }
 
     @Test
-    fun theFieldEndingClearsAndIgnoresLateAnswers() {
+    fun stoppingClearsAndIgnoresLateAnswers() {
         val ticket = chips.asked()
         answer(ticket, Chip("a"))
-        chips.fieldEnded()
+        chips.stop()
         assertFalse(chips.isShowing)
         assertFalse(answer(ticket, Chip("late")))
         assertFalse(chips.isShowing)
     }
 
     @Test
-    fun theFieldEndingBeforeAnyAnswerIgnoresIt() {
+    fun stoppingBeforeAnyAnswerIgnoresIt() {
         val ticket = chips.asked()
-        chips.fieldEnded()
+        chips.stop()
         assertFalse(answer(ticket, Chip("late")))
         assertFalse(chips.isShowing)
     }

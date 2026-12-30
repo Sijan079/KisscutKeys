@@ -218,7 +218,7 @@ class StickerImeService : InputMethodService() {
                 .collect { settings ->
                     listenToClipboard(settings.clipboardHistory)
                     if (!settings.passwordSuggestions && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        passwordChips?.fieldEnded()
+                        passwordChips?.stop()
                     }
                     if (inputViewShown && builtLayout != null && layoutOf(settings) != builtLayout) rebuildInField()
                 }
@@ -560,18 +560,16 @@ class StickerImeService : InputMethodService() {
         panel?.clearHint()
         typing?.dismissPopups()
         // Here so chips never show hidden (onFinishInput covers a field that ends while hidden).
-        // A field that ends (Android runs this before the
-        // next field starts, and asks again) drops them for good; hiding in the same field only takes the views down
-        // and keeps the ticket, so an answer Android sends again when the keyboard comes back is still taken.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (finishingInput) passwordChips?.fieldEnded() else passwordChips?.hidden()
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) passwordChips?.hidden()
     }
 
-    /** A field ended while the keyboard was hidden: its chips (kept by [onFinishInputView]) are dropped for good. */
+    /**
+     * The chips go, but their answer is still taken: Android can ask for the next field's chips before it ends the
+     * old one, or start the same field again while the password manager is still answering.
+     */
     override fun onFinishInput() {
         super.onFinishInput()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) passwordChips?.fieldEnded()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) passwordChips?.hidden()
     }
 
     /**
@@ -604,7 +602,7 @@ class StickerImeService : InputMethodService() {
 
     override fun onDestroy() {
         // Chips still being drawn must not reach torn-down views.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) passwordChips?.fieldEnded()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) passwordChips?.stop()
         listenToClipboard(false)
         scope?.cancel()
         scope = null

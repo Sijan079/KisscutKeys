@@ -6,7 +6,7 @@ package app.kisscut.keys.shared.core.autofill
  *
  * - [asked] (Android asks for a request: a new field) clears the chips and returns a new ticket.
  * - [answered] stores an answer only for the latest ticket; a stale one is ignored. An empty answer clears the chips.
- * - [fieldEnded] (input finished, keyboard hidden) clears the chips; a late answer for the old ticket is ignored.
+ * - [stop] (switched off, keyboard going away) clears the chips; a late answer for the old ticket is ignored.
  * - Chips keep the order given, split into [scrolling] (unpinned) and [pinned].
  *
  * Main thread only; not thread-safe.
@@ -40,8 +40,8 @@ class PasswordChips<T> {
         return true
     }
 
-    /** The field ended: drops the chips, and any answer still on its way is ignored. */
-    fun fieldEnded() = clear()
+    /** Drops the chips, and any answer still on its way is ignored. */
+    fun stop() = clear()
 
     private fun clear() {
         latest++
