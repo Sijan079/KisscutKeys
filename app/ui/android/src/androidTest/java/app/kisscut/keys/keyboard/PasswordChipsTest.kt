@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
@@ -61,6 +62,7 @@ class PasswordChipsTest {
     @After
     fun tearDown() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        FakeAutofillService.answerDelayMs = 0
         try {
             if (::scenario.isInitialized) scenario.close()
         } finally {
@@ -128,6 +130,24 @@ class PasswordChipsTest {
             }
         }
         assertEquals(null, onMain { shownInTyping(KeyboardTags.PASSWORD_ROW) })
+    }
+
+    /** A slow password manager answers after the login was left: no chips there, but they show back in the login. */
+    @Test
+    fun aLateAnswerWaitsForTheLogin() {
+        scenario.close()
+        FakeAutofillService.answerDelayMs = SLOW_ANSWER_MS
+        scenario = ActivityScenario.launch(LoginTestActivity::class.java)
+        val asked = System.currentTimeMillis()
+        focus { it.username }
+        focus { it.notes }
+        assertTrue(System.currentTimeMillis() - asked < SLOW_ANSWER_MS, "too slow to leave before the answer")
+        while (System.currentTimeMillis() < asked + SLOW_ANSWER_MS + LATE_CHIPS_WAIT_MS) {
+            assertEquals(0, onMain { service().passwordChipCountForTest })
+            Thread.sleep(50)
+        }
+        focus { it.username }
+        waitFor { onMain { service().passwordChipCountForTest.takeIf { it > 0 } } }
     }
 
     /** Hiding the keyboard in the same field and showing it again brings the chips back. */
@@ -235,6 +255,9 @@ class PasswordChipsTest {
 
         /** How long a login's late chips get to show up in the next field. */
         private const val LATE_CHIPS_WAIT_MS = 1_500L
+
+        /** A slow password manager's answer: long enough to leave the login first (Android gives up after 5 s). */
+        private const val SLOW_ANSWER_MS = 3_000L
         private var previousIme = ""
 
         /** The phone's own autofill service before the class ran ("null" or empty: none was set). */

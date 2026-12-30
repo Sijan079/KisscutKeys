@@ -7,6 +7,8 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.Handler
+import android.os.Looper
 import android.service.autofill.AutofillService
 import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
@@ -39,7 +41,8 @@ class FakeAutofillService : AutofillService() {
             callback.onSuccess(null)
             return
         }
-        callback.onSuccess(response(fields, request.inlineSuggestionsRequest))
+        val answer = response(fields, request.inlineSuggestionsRequest)
+        Handler(Looper.getMainLooper()).postDelayed({ callback.onSuccess(answer) }, answerDelayMs)
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) = callback.onSuccess()
@@ -116,6 +119,10 @@ class FakeAutofillService : AutofillService() {
     class Account(val title: String, val username: String, val password: String)
 
     companion object {
+        /** How long an answer takes: a test sets it to be a slow password manager. */
+        @Volatile
+        var answerDelayMs = 0L
+
         /** The logins offered, in order: chip 0 is the first. */
         val ACCOUNTS = listOf(
             Account("Example", "test.user@example.com", "fake-pass-1"),
