@@ -140,6 +140,28 @@ class ComposerTest {
     }
 
     @Test
+    fun afterItsOwnNewLineNothingIsChecked() {
+        for (leave in listOf<() -> Unit>({ composer.reset() }, { composer.finish() })) {
+            typeAll("hello")
+            leave()
+            composer.newLine()
+            typeAll("teh")
+            assertEquals(listOf(Edit.Commit("the ")), composer.type(" ", true), "the first word stands on its own")
+            leave()
+            composer.newLine()
+            assertEquals(listOf(Edit.Compose("hello")), composer.swipe("hello"), "no space before a swiped word")
+            composer.newField(atStart = true)
+        }
+        assertEquals(0, checks)
+
+        // Not while a word is being typed: "@teh" stays a handle.
+        composer.newField(atStart = true)
+        typeAll("@teh")
+        composer.newLine()
+        assertEquals(listOf(Edit.Commit("teh ")), composer.type(" ", true))
+    }
+
+    @Test
     fun finishKeepsTheWordAsTypedAndResetForgetsIt() {
         typeAll("teh")
         assertEquals(listOf(Edit.FinishComposing), composer.finish())

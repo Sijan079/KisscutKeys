@@ -8,11 +8,13 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
+import app.kisscut.keys.keyboard.StickerImeService
 
 /**
  * Debug-only target for the sticker keyboard (docs/KEYBOARD.md, Testing): four fields that accept
@@ -36,6 +38,15 @@ class ImeTestActivity : Activity() {
     /** Asks for no personalized learning, like an incognito browser tab. */
     lateinit var incognito: EditText
         private set
+
+    /**
+     * Starts sentences with a capital; counts how often the keyboard asks about that in [capsQuestions], and in
+     * [waitingReads] its reads of the text that hold up typing (made on the main thread, so its code is on the stack).
+     */
+    lateinit var sentences: EditText
+        private set
+    val capsQuestions = java.util.concurrent.atomic.AtomicInteger()
+    val waitingReads = java.util.concurrent.atomic.AtomicInteger()
 
     /** Editor actions the Send field received (Enter key). */
     val actions: MutableList<Int> = java.util.Collections.synchronizedList(mutableListOf())
@@ -69,8 +80,40 @@ class ImeTestActivity : Activity() {
             hint = FIELD_INCOGNITO
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         }
+        sentences = object : EditText(this) {
+            override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+                val base = super.onCreateInputConnection(outAttrs) ?: return null
+                return object : InputConnectionWrapper(base, false) {
+                    override fun getCursorCapsMode(reqModes: Int): Int {
+                        capsQuestions.incrementAndGet()
+                        return super.getCursorCapsMode(reqModes)
+                    }
+
+                    override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
+                        countWait()
+                        return super.getTextBeforeCursor(n, flags)
+                    }
+
+                    override fun getTextAfterCursor(n: Int, flags: Int): CharSequence? {
+                        countWait()
+                        return super.getTextAfterCursor(n, flags)
+                    }
+
+                    private fun countWait() {
+                        val service = StickerImeService::class.java.name
+                        if (Throwable().stackTrace.any { it.className.startsWith(service) }) {
+                            waitingReads.incrementAndGet()
+                        }
+                    }
+                }
+            }
+        }.apply {
+            tag = FIELD_SENTENCES
+            hint = FIELD_SENTENCES
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
         column.addView(TextView(this).apply { text = "Keyboard test" })
-        listOf(anyImage, pngOnly, plain, password, send, incognito).forEach { column.addView(it) }
+        listOf(anyImage, pngOnly, plain, password, send, incognito, sentences).forEach { column.addView(it) }
         setContentView(column)
     }
 
@@ -105,6 +148,7 @@ class ImeTestActivity : Activity() {
         const val FIELD_PASSWORD = "password"
         const val FIELD_SEND = "send"
         const val FIELD_INCOGNITO = "incognito"
+        const val FIELD_SENTENCES = "sentences"
 
         /** Everything the image fields received, oldest first. */
         val received: MutableList<Received> = java.util.Collections.synchronizedList(mutableListOf())

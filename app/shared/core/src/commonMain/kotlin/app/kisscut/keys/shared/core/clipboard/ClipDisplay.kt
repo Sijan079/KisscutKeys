@@ -8,10 +8,13 @@ package app.kisscut.keys.shared.core.clipboard
  * read the field can't answer (null) all mean "not empty", so the chip never covers a draft.
  */
 fun fieldIsEmpty(selStart: Int, selEnd: Int, before: () -> CharSequence?, after: () -> CharSequence?): Boolean {
-    if (selStart != selEnd || selStart > 0) return false
+    if (!fieldMayBeEmpty(selStart, selEnd)) return false
     if (before()?.isEmpty() != true) return false
     return after()?.isEmpty() == true
 }
+
+/** Whether the cursor leaves it open that the field is empty, so it has to be read ([fieldIsEmpty]). */
+fun fieldMayBeEmpty(selStart: Int, selEnd: Int): Boolean = selStart == selEnd && selStart <= 0
 
 /**
  * The copy's text as one line for the chip and the panel: whitespace runs (new lines included) become one space,

@@ -81,4 +81,20 @@ class CursorTrackerTest {
         tracker.forget()
         kotlin.test.assertNull(tracker.composingRegion)
     }
+
+    @Test
+    fun atStartOnlyWhenTheCursorIsKnownToBeThere() {
+        val tracker = CursorTracker()
+        assertFalse(tracker.atStart, "nothing known yet")
+        tracker.forget(0)
+        assertTrue(tracker.atStart)
+        tracker.applied(listOf(Edit.Compose("hi")))
+        assertFalse(tracker.atStart)
+        tracker.onUpdate(0, 0) // the app emptied the field
+        assertTrue(tracker.atStart)
+        tracker.forget() // a sticker went in
+        assertFalse(tracker.atStart)
+        tracker.onUpdate(0, 3)
+        assertFalse(tracker.atStart, "a selection")
+    }
 }

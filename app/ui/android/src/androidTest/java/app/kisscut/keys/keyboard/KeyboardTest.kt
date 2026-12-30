@@ -506,6 +506,68 @@ class KeyboardTest {
     }
 
     @Test
+    fun capitalsFollowTheTypingWithoutAskingTheApp() {
+        for (suggestions in listOf(true, false)) {
+            keyboardSettings.settings.value = KeyboardSettings(suggestions = suggestions)
+            waitFor { container.keyboardSettings.value.takeIf { it.suggestions == suggestions } }
+            scenario.onActivity { it.sentences.setText("") }
+            focus { it.sentences }
+            waitFor { shiftState().takeIf { it == ShiftState.ONCE } }
+            Thread.sleep(500) // the questions of the field start are answered
+            val asked = capsQuestions()
+            type("hi. yo you? ok".map { if (it == ' ') KeyboardTags.SPACE else it.toString() }.flatMap {
+                if (it == "?") listOf(KeyboardTags.page("SYMBOLS"), it, KeyboardTags.page("LETTERS")) else listOf(it)
+            }.map(::keyTag))
+            waitFor { scenarioText { it.sentences }.takeIf { t -> t == "Hi. Yo you? Ok" } }
+            Thread.sleep(300)
+            assertEquals(asked, capsQuestions(), "typing must not wait for the app (suggestions $suggestions)")
+
+            // Deleting back to the sentence start wants the capital again.
+            type(List(2) { KeyboardTags.KEY_BACKSPACE })
+            waitFor { shiftState().takeIf { it == ShiftState.ONCE } }
+            // A tap elsewhere does ask: inside a word there is no capital.
+            scenario.onActivity { it.sentences.setSelection(5) }
+            waitFor { shiftState().takeIf { it == ShiftState.OFF } }
+            scenario.onActivity { it.sentences.setSelection(4) }
+            waitFor { shiftState().takeIf { it == ShiftState.ONCE } }
+            // An app that empties the field (Send) starts over.
+            scenario.onActivity { it.sentences.setSelection(5) }
+            waitFor { shiftState().takeIf { it == ShiftState.OFF } }
+            scenario.onActivity { it.sentences.setText("") }
+            waitFor { shiftState().takeIf { it == ShiftState.ONCE } }
+        }
+    }
+
+    @Test
+    fun theFirstLetterAfterTheAppEmptiesTheFieldDoesNotWaitForIt() {
+        withClipboardHistory(toolbar = true)
+        focus { it.sentences }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        copyText("abc")
+        val label = app.getString(R.string.kb_clip_paste, "abc")
+        waitFor { chipWith(label) }
+        for (round in 1..2) {
+            type(listOf("h", "i").map(::keyTag))
+            waitFor { scenarioText { it.sentences }.takeIf { t -> t == "Hi" } }
+            scenario.onActivity { it.sentences.setText("") } // what a chat app does on Send
+            waitFor { shiftState().takeIf { it == ShiftState.ONCE } }
+            waitFor { chipWith(label) } // the clipboard check still runs, without holding up typing
+            // Opening the stickers and coming back changes nothing in the field: still no wait.
+            click(KeyboardTags.TOOLBAR_STICKERS, inTyping = true)
+            click(KeyboardTags.LETTERS)
+        }
+        type(listOf("y", "o").map(::keyTag))
+        waitFor { scenarioText { it.sentences }.takeIf { t -> t == "Yo" } }
+        assertEquals(0, waitingReads())
+        // Where the keyboard didn't put the cursor, inside text, the one character before is still checked.
+        scenario.onActivity { it.sentences.setSelection(1) }
+        waitFor { shiftState().takeIf { it == ShiftState.OFF } }
+        type(listOf(keyTag("a")))
+        waitFor { scenarioText { it.sentences }.takeIf { t -> t == "Yao" } }
+        assertEquals(1, waitingReads())
+    }
+
+    @Test
     fun holdingALetterAndSlidingTypesAnAccent() {
         focus { it.plain }
         if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
@@ -952,6 +1014,20 @@ class KeyboardTest {
         val e = android.view.MotionEvent.obtain(down, android.os.SystemClock.uptimeMillis(), action, x, y, 0)
         service().typingForTest!!.dispatchTouchEvent(e)
         e.recycle()
+    }
+
+    private fun shiftState(): ShiftState = onMain { service().typingForTest!!.shift.state }
+
+    private fun capsQuestions(): Int {
+        var n = 0
+        scenario.onActivity { n = it.capsQuestions.get() }
+        return n
+    }
+
+    private fun waitingReads(): Int {
+        var n = 0
+        scenario.onActivity { n = it.waitingReads.get() }
+        return n
     }
 
     /** Traces [word] across the letter keys with a real finger's events: down, moves between keys, up. */

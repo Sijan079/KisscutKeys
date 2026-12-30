@@ -25,6 +25,9 @@ class CursorTracker {
             null
         }
 
+    /** The cursor is at the very start of the field: nothing comes before it. */
+    val atStart: Boolean get() = selStart == 0 && selEnd == 0
+
     /** Android has reported the result of our latest edits (no update of ours is still on its way). */
     val caughtUp: Boolean get() = expected.isEmpty()
 

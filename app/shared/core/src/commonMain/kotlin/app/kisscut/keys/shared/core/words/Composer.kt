@@ -24,10 +24,10 @@ sealed interface Edit {
  * [corrector], and Backspace right after puts back what was typed and remembers that word for the rest of the
  * field, so it is not corrected again. Only a word that starts at a word boundary is ever corrected: "gmail" in
  * "john@gmail.com" or "teh" in "#teh" is not a word of its own. After this keyboard's own space or new line the
- * boundary is known; where it isn't (a new field with text in it, after the cursor moved, Enter, a sticker or a
- * Backspace) [charBefore] is asked once, when the next word starts: the keyboard checks the one character before
- * the cursor, or null at the start of the field (user's call, 2026-11-25). A swiped word ([swipe]) gets a space
- * before it when it needs one, and Backspace removes it whole.
+ * boundary is known (Enter says so with [newLine]); where it isn't (a new field with text in it, after the cursor
+ * moved, an Enter that sends, a sticker or a Backspace) [charBefore] is asked once, when the next word starts:
+ * the keyboard checks the one character before the cursor, or null at the start of the field (user's call,
+ * 2026-11-25). A swiped word ([swipe]) gets a space before it when it needs one, and Backspace removes it whole.
  *
  * [learner] hears about words for the personal word list (docs/KEYBOARD.md, Learned words): a word that stood on
  * its own and was kept as typed (ended by a space, punctuation, Enter or a sticker), with `meant` false; and a word
@@ -207,6 +207,13 @@ class Composer(
         lastCommitted = null
         before = null
         swiped = false
+    }
+
+    /** The keyboard put in a new line itself: the next word stands on its own, so nothing has to be asked. */
+    fun newLine() {
+        if (word.isNotEmpty()) return
+        atBoundary = true
+        lastCommitted = null
     }
 
     /** A new field: also forget which words the user undid. [atStart]: the cursor is at the very start of it. */

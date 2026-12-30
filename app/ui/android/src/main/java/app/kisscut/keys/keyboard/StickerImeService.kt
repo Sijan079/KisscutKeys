@@ -32,6 +32,7 @@ import app.kisscut.keys.shared.core.StickerKind
 import app.kisscut.keys.shared.core.clipboard.Clip
 import app.kisscut.keys.shared.core.clipboard.ClipboardHistory
 import app.kisscut.keys.shared.core.clipboard.fieldIsEmpty
+import app.kisscut.keys.shared.core.clipboard.fieldMayBeEmpty
 import app.kisscut.keys.shared.core.words.Composer
 import app.kisscut.keys.shared.core.words.Edit
 import app.kisscut.keys.shared.core.words.KeyLayout
@@ -131,6 +132,14 @@ class StickerImeService : InputMethodService() {
         learner = ::learn,
     )
     private val cursor = CursorTracker()
+    private val caps = CapsTracker()
+
+    /** Bumped when the caps mode must be asked for; one question to the app at a time. */
+    private var capsQuestion = 0
+    private var askingCaps = false
+
+    /** The app is being asked whether the field is empty ([refreshClip]). */
+    private var clipCheck: Job? = null
 
     /** The underlined word and autocorrect run in this field (plain text, and the Settings allow it). */
     private var aids = false
@@ -358,11 +367,21 @@ class StickerImeService : InputMethodService() {
         learning = aids && info != null && allowsLearning(info.inputType, info.imeOptions) &&
             container.keyboardSettings.value.learnWords
         watchLearnedWords()
+        caps.forget()
+        if (!restarting && info != null) {
+            // The best guess until the app answers, so a quick first letter is right without waiting.
+            if (info.initialSelStart == 0) caps.atStart()
+            val capital = info.initialCapsMode != 0 || caps.wanted(info.inputType) == true
+            typing?.shift?.autoCap(capital && !password)
+            typing?.refreshShift()
+            caps.forget()
+        }
         dressViews(info)
         selStart = info?.initialSelStart ?: -1
         selEnd = info?.initialSelEnd ?: -1
         // The keyboard may start after a copy it never heard: read the clipboard once per field.
         if (clipListener != null) readClip()
+        clipboard.fieldEmpty(false) // that was the field before
         refreshClip()
         val model = model ?: return
         panel?.render(model.state.value, password)
@@ -377,9 +396,11 @@ class StickerImeService : InputMethodService() {
         candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        val ours = cursor.onUpdate(newSelStart, newSelEnd, candidatesStart)
+        if (!ours) caps.forget()
         if (aids) {
             val word = composer.current
-            if (!cursor.onUpdate(newSelStart, newSelEnd, candidatesStart)) {
+            if (!ours) {
                 // The user (or the app) moved the cursor: keep the word as it stands and forget the undo.
                 if (word.isNotEmpty()) currentInputConnection?.finishComposingText()
                 composer.reset()
@@ -389,13 +410,18 @@ class StickerImeService : InputMethodService() {
                 // next letter would write the word again.
                 composer.reset()
                 cursor.forget(newSelStart, newSelEnd)
+                caps.endWord()
                 refreshStrip()
             }
         }
         selStart = newSelStart
         selEnd = newSelEnd
         refreshClip()
-        updateAutoCaps()
+        // Our own typing already set Shift (and the user may have tapped it since).
+        if (!caps.known) {
+            if (newSelStart == 0 && newSelEnd == 0) caps.atStart()
+            updateAutoCaps()
+        }
     }
 
     /** Puts the views in the state [info]'s field opens with: page, Enter action, stickers allowed, auto-caps. */
@@ -479,17 +505,52 @@ class StickerImeService : InputMethodService() {
     }
 
     /**
-     * Capital at the start of a sentence when the field asks for it. Reads only the cursor's caps mode,
-     * never the text.
+     * Capital at the start of a sentence when the field asks for it. Known from our own edits while typing
+     * ([caps]); otherwise the app is asked, without waiting ([askCaps]).
      */
     private fun updateAutoCaps() {
         val typing = typing ?: return
         if (typing.page != TypingPage.LETTERS || typing.searching) return
         val info = currentInputEditorInfo
-        val wanted = info != null && info.inputType != 0 && !password &&
-            (currentInputConnection?.getCursorCapsMode(info.inputType) ?: 0) != 0
-        typing.shift.autoCap(wanted)
-        typing.refreshShift()
+        val wanted = if (info == null || info.inputType == 0 || password) false else caps.wanted(info.inputType)
+        if (wanted == null) {
+            askCaps()
+        } else {
+            typing.shift.autoCap(wanted)
+            typing.refreshShift()
+        }
+    }
+
+    /**
+     * Asks the app for the cursor's caps mode, never the text. The call can block for up to 2 seconds while the app is
+     * busy, so it runs off the main thread, one at a time; an answer is dropped once our own typing has settled it,
+     * the user has changed Shift, or something newer was asked.
+     */
+    private fun askCaps() {
+        capsQuestion++
+        if (askingCaps) return
+        val scope = loader ?: return
+        askingCaps = true
+        scope.launch {
+            try {
+                do {
+                    val question = capsQuestion
+                    val inputType = currentInputEditorInfo?.inputType ?: break
+                    val connection = currentInputConnection ?: break
+                    val shiftBefore = typing?.shift?.state
+                    val mode = withContext(Dispatchers.IO) { connection.getCursorCapsMode(inputType) }
+                    val typing = typing ?: break
+                    if (question == capsQuestion && !caps.known && !password && !typing.searching &&
+                        typing.page == TypingPage.LETTERS && typing.shift.state == shiftBefore
+                    ) {
+                        typing.shift.autoCap(mode != 0)
+                        typing.refreshShift()
+                    }
+                } while (question != capsQuestion)
+            } finally {
+                askingCaps = false
+            }
+        }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -563,6 +624,7 @@ class StickerImeService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val region = cursor.composingRegion
         cursor.applied(edits)
+        caps.applied(edits)
         ic.beginBatchEdit()
         // Re-mark our word first: some apps drop the underline without telling the keyboard, and replacing a word
         // that isn't marked any more would type it twice ("heyheya"). Positions come from our own edits, not reads.
@@ -586,8 +648,10 @@ class StickerImeService : InputMethodService() {
      * The one character before the cursor, or null at the start of the field: whether a new word stands on its own,
      * and whether a swiped word needs a space first. Read only when a word starts where this keyboard didn't put
      * the cursor itself; nothing is kept. When the field can't say, a letter is assumed (no correction, a space).
+     * The read can block for seconds while the app is busy, so not at the start of the field, as after Send.
      */
     private fun charBeforeCursor(): Char? {
+        if (cursor.atStart) return null
         val before = currentInputConnection?.getTextBeforeCursor(1, 0) ?: return 'x'
         return before.firstOrNull()
     }
@@ -600,7 +664,16 @@ class StickerImeService : InputMethodService() {
     }
 
     /** Text this keyboard put in by other means (Enter, an emoji, a sticker): follow the next selection update. */
-    private fun cursorMovedElsewhere() = cursor.forget()
+    private fun cursorMovedElsewhere() {
+        cursor.forget()
+        caps.forget()
+    }
+
+    /** Our own edit where no word is being tracked ([aids] is off): the trackers hear about it before the field. */
+    private fun follow(edit: Edit) {
+        cursor.applied(listOf(edit))
+        caps.applied(listOf(edit))
+    }
 
     private fun send(sticker: Sticker) {
         val scope = scope ?: return
@@ -693,16 +766,33 @@ class StickerImeService : InputMethodService() {
      * by reading at most one character before and one after it; only while the keyboard shows and there is a copy to
      * offer, and in any field with an input type (password fields too: the dots chip pastes a copied password).
      * Nothing read is kept. Hidden, nothing is read and no chip is offered; the next field start checks again.
+     * The reads can block for seconds while the app is busy, so they run off the main thread; until the answer the
+     * chip stays as it was, and an answer about a field or cursor that has changed since is dropped.
      */
     private fun refreshClip() {
-        val typing = typing ?: return
+        clipCheck?.cancel()
         val info = currentInputEditorInfo
         val ic = currentInputConnection
-        val empty = inputViewShown && clipListener != null && info != null &&
-            info.inputType != InputType.TYPE_NULL && clipboard.hasCopies() &&
-            fieldIsEmpty(selStart, selEnd, { ic?.getTextBeforeCursor(1, 0) }, { ic?.getTextAfterCursor(1, 0) })
+        val scope = loader
+        val ask = inputViewShown && clipListener != null && info != null &&
+            info.inputType != InputType.TYPE_NULL && clipboard.hasCopies() && fieldMayBeEmpty(selStart, selEnd)
+        if (!ask || ic == null || scope == null) {
+            offerClip(empty = false)
+            return
+        }
+        typing?.showClip(clipboard.offers().firstOrNull())
+        val (start, end) = selStart to selEnd
+        clipCheck = scope.launch {
+            val empty = withContext(Dispatchers.IO) {
+                fieldIsEmpty(start, end, { ic.getTextBeforeCursor(1, 0) }, { ic.getTextAfterCursor(1, 0) })
+            }
+            offerClip(empty && inputViewShown)
+        }
+    }
+
+    private fun offerClip(empty: Boolean) {
         clipboard.fieldEmpty(empty)
-        typing.showClip(clipboard.offers().firstOrNull())
+        typing?.showClip(clipboard.offers().firstOrNull())
     }
 
     /**
@@ -719,7 +809,8 @@ class StickerImeService : InputMethodService() {
         finishWord()
         cursorMovedElsewhere()
         currentInputConnection?.commitText(text, 1)
-        refreshClip()
+        clipCheck?.cancel()
+        offerClip(empty = false) // it holds the copy now
         return true
     }
 
@@ -745,6 +836,7 @@ class StickerImeService : InputMethodService() {
                 val autocorrect = (application as App).container.keyboardSettings.value.autocorrect
                 apply(composer.type(text, autocorrect))
             } else {
+                follow(Edit.Commit(text))
                 currentInputConnection?.commitText(text, 1)
             }
             typing?.shift?.typed()
@@ -758,7 +850,14 @@ class StickerImeService : InputMethodService() {
                 model?.backspaceInSearch()
                 return
             }
-            if (aids) apply(composer.backspace()) else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            if (aids) {
+                apply(composer.backspace())
+                // Deleting the whole word goes back to where it began, maybe the start of a sentence.
+                if (composer.current.isEmpty() && caps.known) updateAutoCaps()
+            } else {
+                follow(Edit.DeleteKey)
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            }
         }
 
         override fun trailWidthDp(): Float = (application as App).container.keyboardSettings.value.trail.dp
@@ -811,7 +910,11 @@ class StickerImeService : InputMethodService() {
             val info = currentInputEditorInfo
             when (val action = enterAction(info?.imeOptions ?: 0)) {
                 is EnterAction.Action -> currentInputConnection?.performEditorAction(action.id)
-                EnterAction.NewLine -> currentInputConnection?.commitText("\n", 1)
+                EnterAction.NewLine -> {
+                    caps.applied(listOf(Edit.Commit("\n")))
+                    composer.newLine()
+                    currentInputConnection?.commitText("\n", 1)
+                }
             }
             updateAutoCaps()
         }
