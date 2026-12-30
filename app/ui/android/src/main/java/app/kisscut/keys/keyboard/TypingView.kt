@@ -98,6 +98,12 @@ class TypingView(
     private var shiftIcon: ImageView? = null
     private val popups = KeyPopups(context, palette, this)
     private val swipe = SwipeTracker()
+
+    /** The text key (or Space) under a finger that has not typed yet, and what lifting that finger does. */
+    private var heldKey: HeldKey? = null
+
+    private class HeldKey(val view: View, val release: () -> Unit)
+
     private val trail = SwipeTrail()
     private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -247,6 +253,7 @@ class TypingView(
     private fun build() {
         popups.dismissAll()
         removeAllViews()
+        heldKey = null
         letterLabels.clear()
         shiftIcon = null
         toolbarChip = null
@@ -307,10 +314,22 @@ class TypingView(
                     return true
                 }
             }
-            MotionEvent.ACTION_POINTER_DOWN -> swipe.reset()
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                swipe.reset()
+                // Fast typing: the next finger lands before this one lifts. Type its key now, before the new key
+                // hears of its press, so letters come out in the order they were pressed.
+                releaseHeldKey()
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!swipe.active) swipe.reset()
         }
         return swipe.active
+    }
+
+    /** Types the held key (only if it is [view], when given); lifting its finger later does nothing more. */
+    private fun releaseHeldKey(view: View? = heldKey?.view) {
+        val key = heldKey?.takeIf { it.view === view } ?: return
+        heldKey = null
+        key.release()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -937,9 +956,10 @@ class TypingView(
     }
 
     /**
-     * A finger on a text key: the preview shows on press and the key types on release. Holding a key that
-     * has alternates opens them; sliding picks one and releasing types it. TalkBack gets each alternate as an
-     * action on the key ("Type é").
+     * A finger on a text key: the preview shows on press and the key types on release, or as soon as another finger
+     * lands ([releaseHeldKey]). A second finger on the same key presses it again. Holding a key that has alternates
+     * opens them; sliding picks one and releasing types it. TalkBack gets each alternate as an action on the key
+     * ("Type é").
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun pressWithPopups(cell: FrameLayout, key: String, main: () -> String) {
@@ -948,21 +968,23 @@ class TypingView(
         val open = Runnable { popups.showAlternates(cell, alternates(key, upper())) }
         cell.setOnTouchListener { v, e ->
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     v.isPressed = true
                     tap(v)
                     popups.showPreview(v, main())
                     if (hasAlternates) v.postDelayed(open, LONG_PRESS_MS)
+                    heldKey = HeldKey(v) {
+                        v.isPressed = false
+                        v.removeCallbacks(open)
+                        val picked = popups.chosen
+                        if (popups.alternatesShown) popups.dismissAll() else popups.hidePreview(v)
+                        actions.onText(picked ?: main())
+                    }
                 }
-                MotionEvent.ACTION_MOVE -> popups.moveFinger(e.x)
-                MotionEvent.ACTION_UP -> {
-                    v.isPressed = false
-                    v.removeCallbacks(open)
-                    val picked = popups.chosen
-                    if (popups.alternatesShown) popups.dismissAll() else popups.hidePreview(v)
-                    actions.onText(picked ?: main())
-                }
+                MotionEvent.ACTION_MOVE -> if (heldKey?.view === v) popups.moveFinger(e.x)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> releaseHeldKey(v)
                 MotionEvent.ACTION_CANCEL -> {
+                    if (heldKey?.view === v) heldKey = null
                     v.isPressed = false
                     v.removeCallbacks(open)
                     popups.dismissAll()
@@ -979,15 +1001,15 @@ class TypingView(
     }
 
     /**
-     * Space: a tap types a space, a slide moves the cursor and types nothing, and holding still opens the
-     * keyboard list and types nothing. TalkBack taps type a space; its actions menu has "Switch keyboard".
+     * Space: a tap types a space (at once when another finger lands, like the letters), a slide moves the cursor and
+     * types nothing, and holding still opens the keyboard list and types nothing. TalkBack taps type a space; its
+     * actions menu has "Switch keyboard".
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun slideCursor(view: View) {
         val slide = CursorSlide(ViewConfiguration.get(context).scaledTouchSlop.toFloat(), dp(SLIDE_STEP_DP).toFloat())
-        var held = false
         val hold = Runnable {
-            held = true
+            heldKey = null
             view.isPressed = false
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             actions.onSwitchKeyboard()
@@ -996,14 +1018,21 @@ class TypingView(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
-                    held = false
                     tap(v)
                     slide.down(e.x)
                     v.postDelayed(hold, SPACE_HOLD_MS)
+                    heldKey = HeldKey(v) {
+                        v.isPressed = false
+                        v.removeCallbacks(hold)
+                        actions.onText(" ")
+                    }
                 }
-                MotionEvent.ACTION_MOVE -> if (!held) {
+                MotionEvent.ACTION_MOVE -> if (slide.sliding || heldKey?.view === v) {
                     val chars = slide.move(e.x)
-                    if (slide.sliding) v.removeCallbacks(hold)
+                    if (slide.sliding) {
+                        v.removeCallbacks(hold)
+                        if (heldKey?.view === v) heldKey = null
+                    }
                     if (chars != 0) {
                         v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         actions.onMoveCursor(chars)
@@ -1012,9 +1041,10 @@ class TypingView(
                 MotionEvent.ACTION_UP -> {
                     v.isPressed = false
                     v.removeCallbacks(hold)
-                    if (!slide.sliding && !held) actions.onText(" ")
+                    releaseHeldKey(v)
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    if (heldKey?.view === v) heldKey = null
                     v.isPressed = false
                     v.removeCallbacks(hold)
                 }

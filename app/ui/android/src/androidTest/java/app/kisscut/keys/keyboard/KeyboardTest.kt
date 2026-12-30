@@ -568,6 +568,24 @@ class KeyboardTest {
     }
 
     @Test
+    fun overlappingFingersTypeInTheOrderTheyLand() {
+        focus { it.plain }
+        if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
+        // The second finger lifts first, then the first one: "t" landed first.
+        overlap("t", "h", firstLiftsFirst = false)
+        overlap("e", KeyboardTags.SPACE, firstLiftsFirst = false)
+        overlap("o", "k", firstLiftsFirst = true)
+        // Space first, a letter over it; and two fingers on one key type it twice.
+        overlap(KeyboardTags.SPACE, "a", firstLiftsFirst = false)
+        overlap("l", "l", firstLiftsFirst = false)
+        overlap("s", "s", firstLiftsFirst = true)
+        waitFor { scenarioText { it.plain }.takeIf { t -> t == "the ok allss" } }
+        Thread.sleep(700) // no long press or space hold left behind
+        assertEquals("the ok allss", scenarioText { it.plain })
+        assertFalse(onMain { service().typingForTest!!.findViewWithTag<View>(KeyboardTags.key("s")).isPressed })
+    }
+
+    @Test
     fun holdingALetterAndSlidingTypesAnAccent() {
         focus { it.plain }
         if (onMain { service().viewForTest } == KeyboardView.STICKERS) click(KeyboardTags.LETTERS)
@@ -1028,6 +1046,36 @@ class KeyboardTest {
         var n = 0
         scenario.onActivity { n = it.waitingReads.get() }
         return n
+    }
+
+    /** Two fingers: [first] lands, then [second] while it is still down; then both lift. */
+    private fun overlap(first: String, second: String, firstLiftsFirst: Boolean) = onMain {
+        val typing = service().typingForTest!!
+        val at = listOf(first, second).map {
+            val key = typing.findViewWithTag<View>(keyTag(it))
+            val r = android.graphics.Rect(0, 0, key.width, key.height)
+            typing.offsetDescendantRectToMyCoords(key, r)
+            android.view.MotionEvent.PointerCoords().apply {
+                x = r.exactCenterX(); y = r.exactCenterY(); pressure = 1f; size = 1f
+            }
+        }
+        val props = List(2) { android.view.MotionEvent.PointerProperties().apply { id = it } }
+        val down = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int, vararg fingers: Int) {
+            val e = android.view.MotionEvent.obtain(
+                down, android.os.SystemClock.uptimeMillis(), action, fingers.size,
+                fingers.map { props[it] }.toTypedArray(), fingers.map { at[it] }.toTypedArray(),
+                0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0,
+            )
+            typing.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        val indexShift = android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        send(android.view.MotionEvent.ACTION_DOWN, 0)
+        send(android.view.MotionEvent.ACTION_POINTER_DOWN or (1 shl indexShift), 0, 1)
+        val lifts = if (firstLiftsFirst) 0 else 1
+        send(android.view.MotionEvent.ACTION_POINTER_UP or (lifts shl indexShift), 0, 1)
+        send(android.view.MotionEvent.ACTION_UP, 1 - lifts)
     }
 
     /** Traces [word] across the letter keys with a real finger's events: down, moves between keys, up. */
