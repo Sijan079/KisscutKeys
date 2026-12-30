@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -114,6 +115,8 @@ class ImeTestActivity : Activity() {
         }
         column.addView(TextView(this).apply { text = "Keyboard test" })
         listOf(anyImage, pngOnly, plain, password, send, incognito, sentences).forEach { column.addView(it) }
+        // No "Save password?" from the phone's password manager: it would cover the next test's screen.
+        column.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         setContentView(column)
     }
 

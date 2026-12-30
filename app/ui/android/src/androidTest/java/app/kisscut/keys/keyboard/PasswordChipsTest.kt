@@ -11,6 +11,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.kisscut.keys.App
 import app.kisscut.keys.AppContainer
 import app.kisscut.keys.debug.FakeAutofillService
+import app.kisscut.keys.debug.ImeTestActivity
 import app.kisscut.keys.debug.LoginTestActivity
 import app.kisscut.keys.keyboard.StickerImeService.Companion.passwordChipCountForTest
 import app.kisscut.keys.keyboard.StickerImeService.Companion.typingForTest
@@ -82,7 +83,9 @@ class PasswordChipsTest {
         waitFor { onMain { shownInTyping(KeyboardTags.PASSWORD_ROW) } }
         assertEquals(null, onMain { shownInTyping(KeyboardTags.TOOLBAR) })
 
-        // The chip's content lives in another process: tap it on the screen, as a finger would.
+        // The chip's content lives in another process: tap it on the screen, as a finger would, once the keyboard has
+        // finished sliding in (a tap during the slide misses the chip).
+        Thread.sleep(KEYBOARD_SETTLES_MS)
         val (x, y) = onMain {
             val chip = shownInTyping(KeyboardTags.passwordChip(0)) ?: fail("no first chip")
             val at = IntArray(2)
@@ -104,6 +107,26 @@ class PasswordChipsTest {
         focus { it.notes }
         waitFor { onMain { service().passwordChipCountForTest.takeIf { it == 0 } } }
         waitFor { onMain { shownInTyping(KeyboardTags.TOOLBAR) } }
+        assertEquals(null, onMain { shownInTyping(KeyboardTags.PASSWORD_ROW) })
+    }
+
+    /** Leaving the login at any moment while the chips are on their way: they never show in the next field. */
+    @Test
+    fun chipsNeverShowInTheFieldAfterTheLogin() {
+        focus { it.username }
+        waitFor(timeoutMs = 20_000) { onMain { service().passwordChipCountForTest.takeIf { it > 0 } } }
+        focus { it.notes }
+        for (delay in listOf(0L, 50, 100, 200, 300, 400)) {
+            scenario.onActivity { it.username.requestFocus() }
+            Thread.sleep(delay)
+            scenario.onActivity { it.notes.requestFocus() }
+            val end = System.currentTimeMillis() + LATE_CHIPS_WAIT_MS
+            Thread.sleep(300) // the switch itself
+            while (System.currentTimeMillis() < end) {
+                assertEquals(0, onMain { service().passwordChipCountForTest }, "left after $delay ms")
+                Thread.sleep(50)
+            }
+        }
         assertEquals(null, onMain { shownInTyping(KeyboardTags.PASSWORD_ROW) })
     }
 
@@ -206,6 +229,12 @@ class PasswordChipsTest {
 
         /** How long a field with Password suggestions off gets to show chips it shouldn't (they come in ~0.2 s). */
         private const val NO_CHIPS_WAIT_MS = 3_000L
+
+        /** The keyboard's slide onto the screen, with room to spare. */
+        private const val KEYBOARD_SETTLES_MS = 1_000L
+
+        /** How long a login's late chips get to show up in the next field. */
+        private const val LATE_CHIPS_WAIT_MS = 1_500L
         private var previousIme = ""
 
         /** The phone's own autofill service before the class ran ("null" or empty: none was set). */
@@ -230,6 +259,28 @@ class PasswordChipsTest {
             previousIme = shell("settings get secure default_input_method").trim()
             shell("ime enable $IME_ID")
             shell("ime set $IME_ID")
+            showKeyboardOnce()
+        }
+
+        /**
+         * Brings the keyboard up in a field without a login first. A login that is the first field after the keyboard
+         * starts can get no chips: Android sometimes asks before the keyboard's window is ready (its request then has
+         * no window token), and takes the chips back instead of drawing them.
+         */
+        private fun showKeyboardOnce() {
+            ActivityScenario.launch(ImeTestActivity::class.java).use { scenario ->
+                val end = System.currentTimeMillis() + 20_000
+                var shown = false
+                while (!shown && System.currentTimeMillis() < end) {
+                    scenario.onActivity {
+                        it.plain.requestFocus()
+                        it.getSystemService(InputMethodManager::class.java).showSoftInput(it.plain, 0)
+                        shown = StickerImeService.active?.get()?.typingForTest?.isShown == true
+                    }
+                    Thread.sleep(200)
+                }
+                check(shown) { "The keyboard didn't come up." }
+            }
         }
 
         /** Puts the phone's own autofill service back exactly (or none, if none was set). */
