@@ -6,7 +6,7 @@ Open decisions block nothing unless stated; use the defaults in `docs/ARCHITECTU
 
 ### Milestone names
 - `M0` to `M8`: the planned milestones, in order.
-- `MN.Y`: a part added later, after `MN` and before the next number, numbered in the order added (`M4.1` to `M4.3`, `M7.1` to `M7.4`). A new one takes the next `Y`.
+- `MN.Y`: a part added later, after `MN` and before the next number, numbered in the order added (`M4.1` to `M4.3`, `M7.1` to `M7.5`). A new one takes the next `Y`.
 - `MX`: polish and release prep for the Play Store, always last. It has no number because its size is not known yet; its parts become `MX.1`, `MX.2` and so on once they are planned.
 - `M9` does not exist yet: the next new milestone after `M8` takes it, and `MX` stays last.
 - Steps inside a milestone are written "step": `M7 step 3`, `M7.2 step 1`. Never `M7.3` for a step.
@@ -197,8 +197,9 @@ Pulled in at the user's request on 2026-12-21, between M8 steps (issue #5 decisi
 ## M8: Sticker auto-tagging and quick search
 Changes two v1 non-goals (no ML, no search); confirm with the user before starting.
 - [x] Choose the on-device image labelling library with the user (rule 7); works without the INTERNET permission
-- [ ] Tags table and migration (with a test over old data); labels made on save and for the existing library in the background
+- [x] Tags table and migration (with a test over old data); labels made on save and for the existing library in the background Done 2026-12-11, ticked 2027-01-01 after a check of the code: `MigrationTest` (v1 to v2), `TagRepositoryTest` and `LiteRtTaggerTest`; `App` starts `AutoTagger` with the process
 - [ ] Users can add, edit and remove tags
+  - 2027-01-01: the rules are built and tested (`TagRepository.addUserTag`, `removeTag`); no screen uses them yet.
 - [ ] Search in the app and in the keyboard panel by tag and collection name
   - 2026-12-11: keyboard search built (KEYBOARD, Sticker search) after three review rounds; app search not started. Open: device tests, screenshot, and the height in landscape (calculated at about the full screen on a phone).
 - [ ] Tags in `.stickerpack` (optional field; older packs still import)
